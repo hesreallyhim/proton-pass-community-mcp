@@ -130,10 +130,12 @@ These resources reflect the six existing CLI template types, refreshed from the 
 > [!NOTE]
 > Currently, the server expects the user to handle authentication. If it's not able to authenticate, it will simply prompt the user to authenticate using one of the `pass-cli` methods.
 
-- Node.js `24` (`.nvmrc`)
+- Node.js `24.x` or `26.x`
 - `pass-cli` installed and authenticated
 - MCP client capable of stdio transport
 - For project development and testing, use the repo wrapper (`npm run pass -- <args>` or `scripts/pass-dev.sh <args>`) instead of bare `pass-cli` so auth stays in the repo-local session scope.
+
+The published server supports Node.js 24.x and 26.x. Development and testing require Node.js 24.22.1 or later within 24.x, or 26.12.1 or later within 26.x, because Inspector has higher minimums. The `.nvmrc` selects Node.js 24; run `nvm install` followed by `nvm use` to select a current patch release. Node.js 25 and other major versions are outside the support policy.
 
 ## Run Locally
 

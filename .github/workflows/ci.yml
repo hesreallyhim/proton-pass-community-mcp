@@ -13,8 +13,17 @@ permissions:
 
 jobs:
   check:
-    name: Lint, Typecheck, Test
+    name: ${{ matrix.check-name }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Preserve the existing check name for branch protection.
+          - node: 24
+            check-name: Lint, Typecheck, Test
+          - node: 26
+            check-name: Lint, Typecheck, Test (Node 26)
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@ccd8616d44fd3846e67624a50d5aad6d37bf2d25 # v2.22.1
@@ -24,10 +33,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Setup Node.js 24
+      - name: Setup Node.js ${{ matrix.node }}
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 24
+          node-version: ${{ matrix.node }}
           cache: npm
 
       - name: Install dependencies
@@ -46,7 +55,7 @@ jobs:
         run: test -s coverage/lcov.info
 
       - name: Upload coverage to Codacy
-        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+        if: matrix.node == 24 && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
         uses: codacy/codacy-coverage-reporter-action@89d6c85cfafaec52c72b6c5e8b2878d33104c699 # v1.3.0
         with:
           api-token: ${{ secrets.CODACY_API_TOKEN }}
