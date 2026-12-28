@@ -134,7 +134,7 @@ Other existing operations do not all use the same CLI reason hook. Its absence i
 - **Permission diagnostics:** generic `forbidden` no longer triggers re-login guidance; explicit authentication failures still do. Error classification remains a text heuristic because the CLI does not provide a stable structured error protocol. [Classifier tests][test-helpers]
 - **Upstream limits:** password generator behavior in its external implementation, account-plan restrictions, locked/expired sessions, and actual backend response variation are not established by these fixture checks. Run output masking is best effort, not a guarantee that all secrets are redacted. [Generator delegation][passwordLibrary], [masking][runMasking]
 - **Local writes:** attachment confirmation authorizes a write that may overwrite the chosen path; it does not provide exclusive-create semantics. Inspect the path before approving. [Download implementation][attachment]
-- **Evidence still required:** a separately authorized live integration check is deferred under the repository's safety constraint. The [test plan](CODEX_MCP_TEST_PLAN.md) and [upstream drift workflow](../upstream/README.md) remain the follow-up references.
+- **Evidence still required:** a separately authorized live integration check is deferred under the repository's safety constraint. See the [upstream review workflow](../upstream/README.md) for follow-up.
 
 [main]: https://github.com/protonpass/pass-cli/blob/51a4c9b110a0ffe6e81f4f5d3877b9e5a0c24112/pass-cli/src/main.rs#L58-L210
 [info]: https://github.com/protonpass/pass-cli/blob/51a4c9b110a0ffe6e81f4f5d3877b9e5a0c24112/pass-cli/src/commands/info.rs#L31-L181

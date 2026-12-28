@@ -6,6 +6,10 @@ Administrative and release-operational guidance for project maintainers.
 
 This document covers maintainer-only operational concerns. Contributor-facing coding guidance belongs in `CONTRIBUTING.md`.
 
+## Releases
+
+[Release Please](../.github/workflows/release-please.yml) creates version and changelog PRs from commits on `main`. Publishing a stable GitHub release triggers the [npm publishing workflow](../.github/workflows/publish-npm.yml), which checks out the release tag, validates the package, attaches the tarball, checksum, and signature to the release, and publishes to npm using trusted publishing through the `npm-publish` environment.
+
 ## CI Workflow: Upstream Watch
 
 Workflow file: `.github/workflows/upstream-pass-cli-watch.yml`
