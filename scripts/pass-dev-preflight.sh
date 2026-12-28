@@ -95,8 +95,6 @@ Actual:   ${ACTUAL_ACCOUNT}
 
 Run:
   scripts/pass-dev.sh login
-or:
-  scripts/pass-dev.sh login --interactive ${EXPECTED_ACCOUNT}
 EOF
   exit 5
 fi

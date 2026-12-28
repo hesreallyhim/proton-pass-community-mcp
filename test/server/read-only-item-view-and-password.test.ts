@@ -212,7 +212,6 @@ describe("read-only handlers", () => {
     });
     const scoreResult = await scorePasswordHandler(runner, {
       password: "MySecureP@ssw0rd",
-      output: "json",
     });
 
     expect(runner).toHaveBeenNthCalledWith(1, [
@@ -277,7 +276,7 @@ describe("read-only handlers", () => {
   it("scorePasswordHandler puts leading-dash passwords after the terminator", async () => {
     const runner = makeRunner({ stdout: "{}", stderr: "" });
 
-    await scorePasswordHandler(runner, { password: "--output", output: "json" });
+    await scorePasswordHandler(runner, { password: "--output" });
 
     expect(runner).toHaveBeenCalledWith([
       "password",
@@ -295,7 +294,6 @@ describe("read-only handlers", () => {
       const runner = makeRunner({ stdout: '{"totp":"123456"}', stderr: "" });
       const result = await generateTotpHandler(runner, {
         secretOrUri,
-        output: "json",
       });
 
       expect(runner).toHaveBeenCalledWith([

@@ -8,7 +8,8 @@ import { URL } from "node:url";
 export const EXPECTED_TOOL_NAMES = Object.freeze(
   [
     "accept_invite",
-    "check_status",
+    "check_session",
+    "check_cli_version",
     "create_credit_card_item",
     "create_custom_item",
     "create_identity_item",
@@ -27,6 +28,7 @@ export const EXPECTED_TOOL_NAMES = Object.freeze(
     "generate_totp",
     "inject",
     "list_invites",
+    "list_item_attachments",
     "list_item_members",
     "list_items",
     "list_shares",
@@ -50,8 +52,8 @@ export const EXPECTED_TOOL_NAMES = Object.freeze(
     "update_item_member",
     "update_vault",
     "update_vault_member",
+    "upload_item_attachment",
     "view_item",
-    "view_session_info",
     "view_settings",
     "view_user_info",
   ].sort(),
@@ -89,6 +91,22 @@ export const SMOKE_VIEW_SELECTOR_ARGS = Object.freeze([
   "password",
   "--output",
   "json",
+]);
+
+export const SMOKE_ATTACHMENT_LIST_ARGS = Object.freeze([
+  "item",
+  "attachment",
+  "list",
+  "--share-id",
+  "smoke-share",
+  "--item-id",
+  "smoke-item",
+  "--output",
+  "json",
+]);
+
+export const SMOKE_ATTACHMENTS = Object.freeze([
+  { id: "smoke-attachment", name: "Synthetic.txt", size: 0 },
 ]);
 
 export async function createMcpSmokeFixture(directory) {
@@ -142,7 +160,15 @@ export async function runFakePassCli() {
   );
 
   const responses = new Map([
-    [JSON.stringify(["info", "--output", "json"]), JSON.stringify({ status: "mock-pass-info" })],
+    [
+      JSON.stringify(["info", "--output", "json"]),
+      JSON.stringify({
+        id: "mock-user",
+        release_track: "stable",
+        session_has_lock: true,
+        email: "must-not-escape@example.com",
+      }),
+    ],
     [
       JSON.stringify(["item", "list", "--share-id", "smoke-share", "--output", "json"]),
       JSON.stringify([
@@ -160,6 +186,16 @@ export async function runFakePassCli() {
     ],
     [JSON.stringify(SMOKE_VIEW_URI_ARGS), SMOKE_RAW_FIELD_VALUE],
     [JSON.stringify(SMOKE_VIEW_SELECTOR_ARGS), SMOKE_RAW_FIELD_VALUE],
+    [
+      JSON.stringify(SMOKE_ATTACHMENT_LIST_ARGS),
+      JSON.stringify({
+        attachments: SMOKE_ATTACHMENTS.map((entry) => ({
+          ...entry,
+          unexpected: "must-not-escape",
+        })),
+        unexpected: "must-not-escape",
+      }),
+    ],
   ]);
   const response = responses.get(JSON.stringify(args));
   assert.notEqual(

@@ -1,51 +1,81 @@
-export type PassCliAuthErrorCode = "AUTH_REQUIRED" | "AUTH_EXPIRED";
+import { cliErrorFrames } from "./error-frames.js";
+
+export type PassCliAuthErrorCode = "AUTH_REQUIRED" | "AUTH_EXPIRED" | "AUTH_LOCKED";
+
+const AUTH_ERROR_INFO = {
+  AUTH_REQUIRED: {
+    command: "pass-cli login",
+    description: "Proton Pass authentication is required.",
+  },
+  AUTH_EXPIRED: {
+    command: "pass-cli login",
+    description: "Proton Pass session expired.",
+  },
+  AUTH_LOCKED: {
+    command: "pass-cli session unlock",
+    description: "Proton Pass session is locked.",
+  },
+} satisfies Record<PassCliAuthErrorCode, { command: string; description: string }>;
 
 const AUTH_REQUIRED_PHRASES = [
   "not logged in",
+  "no active session",
   "please login",
   "please log in",
   "requires an authenticated client",
+  "this operation requires an authenticated client",
   "authentication required",
   "unauthorized",
 ];
 
 const AUTH_EXPIRED_PHRASES = ["session expired", "expired session"];
 
+export function authErrorInfo(code: PassCliAuthErrorCode) {
+  const { command, description } = AUTH_ERROR_INFO[code];
+  return {
+    code,
+    message: description,
+    user_action: `Run "${command}" outside the MCP server using the same session configuration as the server.`,
+  };
+}
+
 export class PassCliAuthError extends Error {
   readonly name = "PassCliAuthError";
-  readonly retryable = true;
-  readonly userAction = 'Run "pass-cli login" outside MCP, then retry this tool.';
+  readonly userAction: string;
 
   constructor(
     readonly code: PassCliAuthErrorCode,
     readonly details?: string,
   ) {
-    const description =
-      code === "AUTH_EXPIRED"
-        ? "Proton Pass session expired."
-        : "Proton Pass authentication is required.";
-    super(
-      `[${code}] ${description} Authentication is user-managed outside MCP. ` +
-        "Do not provide credentials, OTP codes, or keys to the model. " +
-        'Run "pass-cli login" in your terminal and retry.',
-    );
+    const info = authErrorInfo(code);
+    super(`[${code}] ${info.message} Authentication is managed outside the MCP server.`);
+    this.userAction = info.user_action;
   }
 }
 
 export function classifyPassCliAuthErrorText(text: string): PassCliAuthErrorCode | null {
-  const normalized = (text ?? "").toLowerCase();
-
+  const frames = cliErrorFrames(text);
   if (
-    AUTH_EXPIRED_PHRASES.some((phrase) => normalized.includes(phrase)) ||
-    (normalized.includes("token") && normalized.includes("expired"))
+    frames.some((frame) =>
+      /^(?:session is locked\b|session locked\b|sessionlocked\b|could not perform operation\. reason: sessionlocked\b)/.test(
+        frame,
+      ),
+    )
+  ) {
+    return "AUTH_LOCKED";
+  }
+  if (
+    frames.some(
+      (frame) =>
+        AUTH_EXPIRED_PHRASES.some((phrase) => frame.startsWith(phrase)) ||
+        /^(?:unauthorized:\s*)?token (?:has )?expired\b/.test(frame),
+    )
   ) {
     return "AUTH_EXPIRED";
   }
-
-  if (AUTH_REQUIRED_PHRASES.some((phrase) => normalized.includes(phrase))) {
+  if (frames.some((frame) => AUTH_REQUIRED_PHRASES.some((phrase) => frame.startsWith(phrase)))) {
     return "AUTH_REQUIRED";
   }
-
   return null;
 }
 
@@ -55,7 +85,6 @@ function asAuthErrorToolResult(error: PassCliAuthError) {
     content: [{ type: "text" as const, text: error.message }],
     structuredContent: {
       error_code: error.code,
-      retryable: error.retryable,
       user_action: error.userAction,
       auth_managed_by_user: true,
     },

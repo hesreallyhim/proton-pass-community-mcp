@@ -9,9 +9,9 @@ afterEach(restoreProcessEnvAndMocks);
 describe("read-only handlers", () => {
   it("listItemsHandler rejects conflicting selectors", async () => {
     const runner = makeRunner();
-    await expect(
-      listItemsHandler(runner, { vaultName: "work", shareId: "abc", output: "json" }),
-    ).rejects.toThrow("Provide only one of vaultName or shareId");
+    await expect(listItemsHandler(runner, { vaultName: "work", shareId: "abc" })).rejects.toThrow(
+      "Provide only one of vaultName or shareId",
+    );
   });
 
   it("listItemsHandler requires a scope selector", async () => {
@@ -29,9 +29,8 @@ describe("read-only handlers", () => {
       filterType: "login",
       filterState: "active",
       sortBy: "created-desc",
-      output: "json",
     });
-    await listItemsHandler(runner, { vaultName: "Work", output: "human" });
+    await listItemsHandler(runner, { vaultName: "Work" });
 
     expect(runner).toHaveBeenNthCalledWith(1, [
       "item",
@@ -50,7 +49,7 @@ describe("read-only handlers", () => {
     expect(runner).toHaveBeenNthCalledWith(2, ["item", "list", "--output", "json", "--", "Work"]);
   });
 
-  it("reads current CLI summary types and keeps legacy human requests reference-only", async () => {
+  it("reads current CLI summary types and returns references without secrets", async () => {
     const runner = makeRunner({
       stdout: JSON.stringify({
         items: [
@@ -68,12 +67,107 @@ describe("read-only handlers", () => {
       }),
       stderr: "",
     });
-    const result = await listItemsHandler(runner, { shareId: "s1", output: "human" });
+    const result = await listItemsHandler(runner, { shareId: "s1" });
     expect(result.structuredContent.items.map((item) => item.type)).toEqual([
       "credit-card",
       "ssh-key",
     ]);
     expect(JSON.stringify(result)).not.toContain("must-not-escape");
+  });
+
+  it("projects and paginates latest item summaries without exposing folder metadata", async () => {
+    const payload = {
+      items: [
+        {
+          id: "synthetic-item-1",
+          share_id: "synthetic-share",
+          vault_id: "synthetic-vault",
+          state: "Active",
+          flags: [],
+          create_time: "2026-02-01T01:02:03",
+          modify_time: "2026-02-02T01:02:03",
+          last_use_time: "2026-02-03T04:05:06",
+          folder_id: "synthetic-folder",
+          title: "Entry Alpha",
+          item_type: "login",
+        },
+        {
+          id: "synthetic-item-2",
+          share_id: "synthetic-share",
+          vault_id: "synthetic-vault",
+          state: "Active",
+          flags: [],
+          create_time: "2026-02-01T01:02:03",
+          modify_time: "2026-02-02T01:02:03",
+          last_use_time: null,
+          title: "Entry Beta",
+          item_type: "note",
+        },
+      ],
+      folders: [
+        {
+          folder_id: "synthetic-folder",
+          folder_name: "Folder metadata only",
+          parent_id: null,
+        },
+      ],
+    };
+    const runner = makeRunner({ stdout: JSON.stringify(payload), stderr: "" });
+
+    const listed = await listItemsHandler(runner, {
+      shareId: "synthetic-share",
+      pageSize: 1,
+    });
+    expect(listed.structuredContent).toMatchObject({
+      total: 2,
+      returned: 1,
+      nextCursor: "1",
+    });
+    expect(listed.structuredContent.items).toEqual([
+      {
+        id: "synthetic-item-1",
+        share_id: "synthetic-share",
+        vault_id: "synthetic-vault",
+        type: "login",
+        title: "Entry Alpha",
+        display_title: "Entry Alpha",
+        state: "Active",
+        create_time: "2026-02-01T01:02:03",
+        modify_time: "2026-02-02T01:02:03",
+        uri: "pass://synthetic-share/synthetic-item-1",
+      },
+    ]);
+
+    const searched = await searchItemsHandler(runner, {
+      shareId: "synthetic-share",
+      query: "Entry",
+      field: "title",
+      match: "contains",
+      caseSensitive: false,
+      pageSize: 1,
+      cursor: "1",
+    });
+    expect(searched.structuredContent).toMatchObject({
+      total: 2,
+      returned: 1,
+      nextCursor: null,
+      items: [{ id: "synthetic-item-2", uri: "pass://synthetic-share/synthetic-item-2" }],
+    });
+    const folderSearch = await searchItemsHandler(runner, {
+      shareId: "synthetic-share",
+      query: "Folder metadata only",
+      field: "title",
+      match: "contains",
+      caseSensitive: false,
+    });
+    expect(folderSearch.structuredContent).toMatchObject({ total: 0, items: [] });
+    expect(JSON.stringify([listed, searched, folderSearch])).not.toMatch(
+      /folders|folder_id|last_use_time|flags|Folder metadata only/,
+    );
+    for (const [args] of runner.mock.calls) {
+      expect(args).toEqual(["item", "list", "--share-id", "synthetic-share", "--output", "json"]);
+      expect(args).not.toContain("--show-secrets");
+    }
   });
 
   it.each([
@@ -82,9 +176,7 @@ describe("read-only handlers", () => {
     '{"other":["must-not-escape"]}',
   ])("rejects unrecognized list/search output without returning it: %s", async (stdout) => {
     const runner = makeRunner({ stdout, stderr: "" });
-    await expect(listItemsHandler(runner, { shareId: "s1", output: "json" })).rejects.toThrow(
-      /pass-cli item list/,
-    );
+    await expect(listItemsHandler(runner, { shareId: "s1" })).rejects.toThrow(/pass-cli item list/);
     await expect(
       searchItemsHandler(runner, {
         query: "test",
@@ -110,7 +202,7 @@ describe("read-only handlers", () => {
     }));
     const runner = makeRunner({ stdout: JSON.stringify(payload), stderr: "" });
 
-    const result = await listItemsHandler(runner, { shareId: "s1", output: "json" });
+    const result = await listItemsHandler(runner, { shareId: "s1" });
     const structured = (result as any).structuredContent;
 
     expect(structured).toBeTruthy();
@@ -145,7 +237,6 @@ describe("read-only handlers", () => {
 
     const result = await listItemsHandler(runner, {
       shareId: "s1",
-      output: "json",
       pageSize: 20,
       cursor: "40",
     });
@@ -177,7 +268,7 @@ describe("read-only handlers", () => {
     };
     const runner = makeRunner({ stdout: JSON.stringify(payload), stderr: "" });
 
-    const result = await listItemsHandler(runner, { shareId: "s1", output: "json" });
+    const result = await listItemsHandler(runner, { shareId: "s1" });
     const [item] = (result as any).structuredContent.items;
 
     expect(item).toEqual({
@@ -214,7 +305,7 @@ describe("read-only handlers", () => {
     ];
 
     const runner = makeRunner({ stdout: JSON.stringify(payload), stderr: "" });
-    const result = await listItemsHandler(runner, { shareId: "s1", output: "json" });
+    const result = await listItemsHandler(runner, { shareId: "s1" });
     const items = (result as any).structuredContent.items;
 
     expect(items[0].type).toBe("login");
@@ -237,7 +328,7 @@ describe("read-only handlers", () => {
     ];
 
     const runner = makeRunner({ stdout: JSON.stringify(payload), stderr: "" });
-    const result = await listItemsHandler(runner, { shareId: "s1", output: "json" });
+    const result = await listItemsHandler(runner, { shareId: "s1" });
     const [item] = (result as any).structuredContent.items;
 
     expect(item).toEqual({
@@ -268,7 +359,7 @@ describe("read-only handlers", () => {
     ];
 
     const runner = makeRunner({ stdout: JSON.stringify(payload), stderr: "" });
-    const result = await listItemsHandler(runner, { shareId: "s1", output: "json" });
+    const result = await listItemsHandler(runner, { shareId: "s1" });
     const [item] = (result as any).structuredContent.items;
 
     expect(item.type).toBe("my-custom-type");
@@ -280,22 +371,9 @@ describe("read-only handlers", () => {
     await expect(
       listItemsHandler(runner, {
         shareId: "s1",
-        output: "json",
         cursor: "abc",
       }),
     ).rejects.toThrow("Invalid cursor");
-  });
-
-  it("listItemsHandler rejects pagination params for human output", async () => {
-    const runner = makeRunner({ stdout: "ok", stderr: "" });
-
-    await expect(
-      listItemsHandler(runner, {
-        shareId: "s1",
-        output: "human",
-        pageSize: 10,
-      }),
-    ).rejects.toThrow('Pagination is supported only with {"output":"json"}');
   });
 
   it("searchItemsHandler filters by title and returns paged item refs", async () => {
