@@ -18,6 +18,8 @@ import {
   SMOKE_RAW_FIELD_VALUE,
   SMOKE_VIEW_SELECTOR_ARGS,
   SMOKE_VIEW_URI_ARGS,
+  SMOKE_ATTACHMENT_LIST_ARGS,
+  SMOKE_ATTACHMENTS,
 } from "./mcp-smoke-fixture.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -122,6 +124,21 @@ async function checkDeniedWrite(client, fixture) {
   );
   assert.equal(result.isError, true, "Writes must fail even when confirm is true.");
   assert.match(result.content[0].text, /write operations are disabled/i);
+  const upload = await client.callTool(
+    {
+      name: "upload_item_attachment",
+      arguments: {
+        shareId: "smoke-share",
+        itemId: "smoke-item",
+        filePath: "must-not-be-read.txt",
+        confirm: true,
+      },
+    },
+    undefined,
+    REQUEST_OPTIONS,
+  );
+  assert.equal(upload.isError, true);
+  assert.match(upload.content[0].text, /write operations are disabled/i);
   assert.deepEqual(
     await readMcpSmokeCliCalls(fixture.logPath),
     [],
@@ -156,7 +173,7 @@ async function checkRequiredWriteReasons(client, fixture) {
 
 async function checkRead(client, fixture) {
   const result = await client.callTool(
-    { name: "list_items", arguments: { shareId: "smoke-share", output: "json" } },
+    { name: "list_items", arguments: { shareId: "smoke-share" } },
     undefined,
     REQUEST_OPTIONS,
   );
@@ -200,6 +217,34 @@ async function checkReasonedFieldReads(client, fixture) {
   ]);
 }
 
+async function checkAttachmentRead(client, fixture) {
+  const result = await client.callTool(
+    {
+      name: "list_item_attachments",
+      arguments: {
+        shareId: "smoke-share",
+        itemId: "smoke-item",
+        agentReason: EXPLICIT_AGENT_REASON,
+      },
+    },
+    undefined,
+    REQUEST_OPTIONS,
+  );
+  assert.notEqual(result.isError, true);
+  assert.deepEqual(result.structuredContent, { attachments: SMOKE_ATTACHMENTS });
+  assert.deepEqual(result.content, [
+    { type: "text", text: JSON.stringify(result.structuredContent, null, 2) },
+  ]);
+  assert.deepEqual(
+    (await readMcpSmokeCliCalls(fixture.logPath)).at(-1),
+    SMOKE_ATTACHMENT_LIST_ARGS,
+  );
+  assert.deepEqual((await readMcpSmokeInvocationContexts(fixture.contextLogPath)).at(-1), {
+    args: SMOKE_ATTACHMENT_LIST_ARGS,
+    agentReason: EXPLICIT_AGENT_REASON,
+  });
+}
+
 async function checkPackedServer(serverEntrypoint, fixture, manifest) {
   const client = new Client({ name: "packed-package-smoke", version: "1.0.0" });
   const transport = new StdioClientTransport({
@@ -224,6 +269,7 @@ async function checkPackedServer(serverEntrypoint, fixture, manifest) {
     await checkRequiredWriteReasons(client, fixture);
     await checkRead(client, fixture);
     await checkReasonedFieldReads(client, fixture);
+    await checkAttachmentRead(client, fixture);
   } catch (error) {
     throw new Error(`${error.message}\nPacked server stderr:\n${stderr}`, { cause: error });
   } finally {

@@ -44,15 +44,12 @@ function buildItemListArgs({
 
 export async function listItemsHandler(
   passCli: PassCliRunner,
-  { vaultName, shareId, filterType, filterState, sortBy, pageSize, cursor, output }: ListItemsInput,
+  { vaultName, shareId, filterType, filterState, sortBy, pageSize, cursor }: ListItemsInput,
 ) {
   if (!vaultName && !shareId) {
     throw new Error("Provide exactly one of vaultName or shareId.");
   }
   if (vaultName && shareId) throw new Error("Provide only one of vaultName or shareId.");
-  if (output !== "json" && (pageSize !== undefined || cursor !== undefined)) {
-    throw new Error('Pagination is supported only with {"output":"json"}.');
-  }
 
   const args = buildItemListArgs({ vaultName, shareId, filterType, filterState, sortBy });
   const { stdout } = await passCli(args);

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -9,7 +9,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const projectRoot = resolve(__dirname, "..");
 const snapshotPath = resolve(projectRoot, "docs/testing/item-create-templates.snapshot.json");
-const reportPath = resolve(projectRoot, "docs/testing/item-create-template-probe.report.json");
+const reportPath = resolve(projectRoot, ".tmp/probes/item-create-template-probe.report.json");
 const passDev = resolve(projectRoot, "scripts/pass-dev.sh");
 
 const args = process.argv.slice(2);
@@ -157,5 +157,6 @@ const report = {
   results,
 };
 
+mkdirSync(dirname(reportPath), { recursive: true });
 writeFileSync(reportPath, JSON.stringify(report, null, 2) + "\n");
 process.stdout.write(`Wrote probe report: ${reportPath}\n`);

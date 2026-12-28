@@ -15,6 +15,7 @@ export type InputTool = {
   name: string;
   description: string;
   inputSchema: any;
+  outputSchema?: any;
   handler: (input: any) => Promise<any>;
   auth?: boolean;
 };
@@ -45,7 +46,11 @@ export function registerToolDefinition(server: McpServer, tool: ToolDefinition):
     const handler = tool.auth === false ? tool.handler : withAuthErrorHandling(tool.handler);
     server.registerTool(
       tool.name,
-      { description: tool.description, inputSchema: tool.inputSchema as any },
+      {
+        description: tool.description,
+        inputSchema: tool.inputSchema as any,
+        ...(tool.outputSchema ? { outputSchema: tool.outputSchema } : {}),
+      },
       handler as any,
     );
     return;

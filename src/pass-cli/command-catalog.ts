@@ -42,6 +42,8 @@ export const WRAPPED_COMMAND_PREFIXES = [
   ["item", "trash"],
   ["item", "untrash"],
   ["item", "attachment", "download"],
+  ["item", "attachment", "list"],
+  ["item", "attachment", "upload"],
   ["item", "delete"],
 ] as const satisfies readonly (readonly string[])[];
 

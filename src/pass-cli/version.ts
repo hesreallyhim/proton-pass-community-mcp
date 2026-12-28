@@ -1,37 +1,46 @@
 import type { PassCliRunner } from "./runner.js";
-import { joinStdoutStderr } from "./output.js";
+import { operationalErrorInfo, PassCliOperationalError } from "./operational-errors.js";
 
-const PROJECT_PASS_CLI_BASELINE_VERSION = "2.3.3";
+const PROJECT_PASS_CLI_BASELINE_VERSION = "2.8.2";
 
-type Semver = { major: number; minor: number; patch: number };
+type Semver = { major: number; minor: number; patch: number; prerelease?: string };
 type CompatibilityStatus = "equal" | "compatible" | "possibly_incompatible";
 
 export type PassCliVersionPolicy = {
   allowVersionDrift?: boolean;
 };
 
+type VersionError = {
+  code: "CLI_NOT_FOUND" | "CLI_NOT_EXECUTABLE" | "CLI_ERROR" | "INVALID_RESPONSE";
+  message: string;
+  user_action?: string;
+};
+
 export type PassCliVersionStatus = {
   baselineVersion: string;
   detectedVersion: string | null;
-  detectedRaw: string;
-  compatibilityStatus: CompatibilityStatus;
-  reason: string;
+  compatibilityStatus: CompatibilityStatus | null;
   allowVersionDrift: boolean;
+  error?: VersionError;
 };
 
 export function parseSemver(text: string): Semver | null {
-  const match = (text ?? "").match(/(\d+)\.(\d+)\.(\d+)/);
+  const match = text.match(
+    /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/,
+  );
+  if (!match || match[0] !== text) return null;
+  const [, majorText, minorText, patchText, prerelease] = match;
+  const [major, minor, patch] = [majorText, minorText, patchText].map(Number);
+  if (![major, minor, patch].every(Number.isSafeInteger)) return null;
+  if (prerelease?.split(".").some((part) => /^0\d+$/.test(part))) return null;
+  return { major, minor, patch, ...(prerelease ? { prerelease } : {}) };
+}
+
+function parseCliVersion(stdout: string) {
+  const match = stdout.trim().match(/^Proton Pass CLI (\S+) \((?:[a-f0-9]{4,64}|unknown)\)$/);
   if (!match) return null;
-
-  const major = Number(match[1]);
-  const minor = Number(match[2]);
-  const patch = Number(match[3]);
-
-  if (![major, minor, patch].every((n) => Number.isSafeInteger(n))) {
-    return null;
-  }
-
-  return { major, minor, patch };
+  const semver = parseSemver(match[1]);
+  return semver ? { version: match[1], semver } : null;
 }
 
 export function evaluatePassCliCompatibility(
@@ -40,10 +49,18 @@ export function evaluatePassCliCompatibility(
   policy: PassCliVersionPolicy = {},
 ): { compatibilityStatus: CompatibilityStatus; reason: string } {
   const allowVersionDrift = policy.allowVersionDrift === true;
+  const driftAssessment = allowVersionDrift ? "compatible" : "possibly_incompatible";
+
+  if (detected.prerelease) {
+    return {
+      compatibilityStatus: driftAssessment,
+      reason: "Prerelease CLI versions require explicit version-drift opt-in.",
+    };
+  }
 
   if (detected.major !== pinned.major) {
     return {
-      compatibilityStatus: allowVersionDrift ? "compatible" : "possibly_incompatible",
+      compatibilityStatus: driftAssessment,
       reason: allowVersionDrift
         ? `Major mismatch detected (${detected.major} vs ${pinned.major}), but version-drift override is enabled.`
         : `Major mismatch detected (${detected.major} vs ${pinned.major}); this may be incompatible.`,
@@ -52,7 +69,7 @@ export function evaluatePassCliCompatibility(
 
   if (detected.minor < pinned.minor) {
     return {
-      compatibilityStatus: allowVersionDrift ? "compatible" : "possibly_incompatible",
+      compatibilityStatus: driftAssessment,
       reason: allowVersionDrift
         ? `Detected minor version ${detected.minor} is lower than baseline ${pinned.minor}, but version-drift override is enabled.`
         : `Detected minor version ${detected.minor} is lower than baseline ${pinned.minor}; this may be incompatible.`,
@@ -79,71 +96,46 @@ export function evaluatePassCliCompatibility(
   };
 }
 
-function getProjectBaselinePassCliVersion(): string {
-  return PROJECT_PASS_CLI_BASELINE_VERSION;
-}
-
 export async function checkPassCliVersion(
   passCli: PassCliRunner,
   policy: PassCliVersionPolicy = {},
 ): Promise<PassCliVersionStatus> {
-  const baselineVersion = getProjectBaselinePassCliVersion();
-  const allowVersionDrift = policy.allowVersionDrift === true;
-  const baselineSemver = parseSemver(baselineVersion);
-  if (!baselineSemver) {
-    return {
-      baselineVersion,
-      detectedVersion: null,
-      detectedRaw: "",
-      compatibilityStatus: allowVersionDrift ? "compatible" : "possibly_incompatible",
-      reason: allowVersionDrift
-        ? `Baseline version "${baselineVersion}" is not valid semver, but version-drift override is enabled.`
-        : `Baseline version "${baselineVersion}" is not valid semver; compatibility can only be inferred.`,
-      allowVersionDrift,
-    };
-  }
-
+  const common = {
+    baselineVersion: PROJECT_PASS_CLI_BASELINE_VERSION,
+    allowVersionDrift: policy.allowVersionDrift === true,
+  };
   try {
-    const { stdout, stderr } = await passCli(["--version"]);
-    const detectedRaw = joinStdoutStderr(stdout, stderr);
-    const detectedSemver = parseSemver(detectedRaw);
-
-    if (!detectedSemver) {
+    const { stdout } = await passCli(["--version"]);
+    const detected = parseCliVersion(stdout);
+    const baseline = parseSemver(common.baselineVersion);
+    if (!detected || !baseline) {
       return {
-        baselineVersion,
+        ...common,
         detectedVersion: null,
-        detectedRaw,
-        compatibilityStatus: allowVersionDrift ? "compatible" : "possibly_incompatible",
-        reason: allowVersionDrift
-          ? "Could not parse semantic version from pass-cli --version output, but version-drift override is enabled."
-          : "Could not parse semantic version from pass-cli --version output; compatibility can only be inferred.",
-        allowVersionDrift,
+        compatibilityStatus: null,
+        error: {
+          code: "INVALID_RESPONSE",
+          message: "The Proton Pass CLI returned an invalid version response.",
+        },
       };
     }
-
-    const { compatibilityStatus, reason } = evaluatePassCliCompatibility(
-      detectedSemver,
-      baselineSemver,
-      policy,
-    );
     return {
-      baselineVersion,
-      detectedVersion: `${detectedSemver.major}.${detectedSemver.minor}.${detectedSemver.patch}`,
-      detectedRaw,
-      compatibilityStatus,
-      reason,
-      allowVersionDrift,
+      ...common,
+      detectedVersion: detected.version,
+      compatibilityStatus: evaluatePassCliCompatibility(detected.semver, baseline, policy)
+        .compatibilityStatus,
     };
   } catch (error) {
+    const code =
+      error instanceof PassCliOperationalError &&
+      (error.code === "CLI_NOT_FOUND" || error.code === "CLI_NOT_EXECUTABLE")
+        ? error.code
+        : "CLI_ERROR";
     return {
-      baselineVersion,
+      ...common,
       detectedVersion: null,
-      detectedRaw: error instanceof Error ? error.message : String(error),
-      compatibilityStatus: allowVersionDrift ? "compatible" : "possibly_incompatible",
-      reason: allowVersionDrift
-        ? 'Failed to execute "pass-cli --version", but version-drift override is enabled.'
-        : 'Failed to execute "pass-cli --version"; compatibility can only be inferred.',
-      allowVersionDrift,
+      compatibilityStatus: null,
+      error: operationalErrorInfo(code),
     };
   }
 }

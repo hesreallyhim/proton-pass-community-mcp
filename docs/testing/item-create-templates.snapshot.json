@@ -1,7 +1,7 @@
 {
-  "captured_at": "2026-08-28T00:10:58.102Z",
-  "captured_by": "Static source review of protonpass/pass-cli at 51a4c9b110a0ffe6e81f4f5d3877b9e5a0c24112; no CLI execution",
-  "pass_cli_version": "Proton Pass CLI 2.3.3 (51a4c9b; source-derived)",
+  "captured_at": "2026-12-28T05:48:51.624Z",
+  "captured_by": "Static source review of protonpass/pass-cli at 45a4ae3b74195a9a478b9124ec1a39214a5bd898; no CLI execution",
+  "pass_cli_version": "Proton Pass CLI 2.8.2 (45a4ae3; source-derived)",
   "templates": {
     "credit-card": {
       "title": "",
@@ -11,7 +11,8 @@
       "cvv": null,
       "expiration_date": null,
       "pin": null,
-      "note": null
+      "note": null,
+      "extra_fields": []
     },
     "custom": {
       "title": "",
@@ -42,7 +43,8 @@
             }
           ]
         }
-      ]
+      ],
+      "extra_fields": []
     },
     "identity": {
       "title": "",
@@ -78,7 +80,8 @@
       "job_title": "",
       "personal_website": "",
       "work_phone_number": "",
-      "work_email": ""
+      "work_email": "",
+      "extra_fields": []
     },
     "login": {
       "title": "",
@@ -86,18 +89,21 @@
       "email": null,
       "password": null,
       "totp_uri": null,
-      "urls": []
+      "urls": [],
+      "extra_fields": []
     },
     "note": {
       "title": "",
-      "note": null
+      "note": null,
+      "extra_fields": []
     },
     "wifi": {
       "title": "",
       "ssid": "",
       "password": "",
       "security": "",
-      "note": ""
+      "note": "",
+      "extra_fields": []
     }
   }
 }
