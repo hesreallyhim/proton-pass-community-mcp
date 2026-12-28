@@ -135,7 +135,7 @@ These resources reflect the six existing CLI template types, refreshed from the 
 - MCP client capable of stdio transport
 - For project development and testing, use the repo wrapper (`npm run pass -- <args>` or `scripts/pass-dev.sh <args>`) instead of bare `pass-cli` so auth stays in the repo-local session scope.
 
-The published server supports Node.js 24.x and 26.x. Development and testing require Node.js 24.22.1 or later within 24.x, or 26.12.1 or later within 26.x, because Inspector has higher minimums. The `.nvmrc` pins the tested development baseline to Node.js 24.22.1; run `nvm install` followed by `nvm use` to install and select it. Node.js 25 and other major versions are outside the support policy.
+See [development setup](./CONTRIBUTING.md#development-setup) for contributor requirements.
 
 ## Run Locally
 
