@@ -21,7 +21,7 @@ The integration provides:
 
 ### CLI compatibility baseline: 2.3.3
 
-The current rehabilitation targets the existing 47 tools against the published CLI 2.3.3 source. Validation covers schemas, subprocess behavior, fixtures, and the installed npm package; live vault compatibility has not been revalidated. See the [compatibility audit](./docs/testing/PASS_CLI_2.3.3_COMPATIBILITY.md) for per-tool evidence and limits.
+The server targets CLI 2.3.3. Live vault compatibility and compatibility with later CLI releases have not been revalidated. See the [compatibility details](./docs/testing/PASS_CLI_2.3.3_COMPATIBILITY.md) for the scope of validation.
 
 ## Available Tools
 
@@ -81,9 +81,7 @@ The `search_items` operation is additional functionality that is not provided by
 
 Mutative tools require write gate opt-in (`ALLOW_WRITE=1`) and explicit per-call confirmation (`confirm: true`). This includes `download_item_attachment`, which can overwrite a local file, and `inject`/`run`. `delete_item` permanently deletes an item without requiring it to be trashed first.
 
-**Changed input requirements:** `update_item`, `trash_item`, `untrash_item`, and `update_vault` require an explicit `agentReason` for every session type. CLI 2.3.3 can apply these mutations before validating an agent audit reason, so the server validates the reason before invoking the CLI. Other audited tools accept an optional `agentReason`; see [audit-reason policy](./docs/TOOL_SCHEMA_PLAN.md#current-cli-233-compatibility-policy).
-
-Proposed protocol-aligned confirmation policy (elicitation-first with fail-closed fallback) is documented in [docs/TOOL_SCHEMA_PLAN.md](./docs/TOOL_SCHEMA_PLAN.md#write-authorization-and-confirmation-policy-proposal).
+**Audit reasons:** `update_item`, `trash_item`, `untrash_item`, and `update_vault` require an explicit `agentReason` for every session type. CLI 2.3.3 can apply these mutations before validating an agent audit reason, so the server validates the reason before invoking the CLI. Other audited tools accept an optional `agentReason`; see [audit-reason policy](./docs/TOOL_SCHEMA_PLAN.md#current-cli-233-compatibility-policy).
 
 ## Available Resources
 
@@ -101,7 +99,7 @@ Snapshot artifact source:
 
 - [docs/testing/item-create-templates.snapshot.json](./docs/testing/item-create-templates.snapshot.json)
 
-These resources reflect the six existing CLI template types, refreshed from the 2.3.3 source without executing the CLI. They are examples, not authoritative validation schemas or necessarily create-ready values (WiFi still needs a nonblank SSID). Login templates now include `totp_uri`.
+These resources provide examples for six CLI template types. They are not authoritative validation schemas or necessarily create-ready values (WiFi needs a nonblank SSID). Login templates include `totp_uri`.
 
 ## Item Discovery Contract
 
@@ -133,30 +131,6 @@ These resources reflect the six existing CLI template types, refreshed from the 
 - Node.js `24.x` or `26.x`
 - `pass-cli` installed and authenticated
 - MCP client capable of stdio transport
-- For project development and testing, use the repo wrapper (`npm run pass -- <args>` or `scripts/pass-dev.sh <args>`) instead of bare `pass-cli` so auth stays in the repo-local session scope.
-
-See [development setup](./CONTRIBUTING.md#development-setup) for contributor requirements.
-
-## Run Locally
-
-```bash
-npm ci
-npm run build
-npm run dev
-```
-
-For project-side `pass-cli` work, prefer:
-
-```bash
-npm run pass -- info
-```
-
-This routes through the repo wrapper, which uses a project-local session dir and avoids OS keychain/keyring by default. To assert that the active repo-local session is the intended throwaway account before mutative work:
-
-```bash
-export PASS_DEV_EXPECTED_ACCOUNT=<throwaway-account-identifier>
-npm run pass:dev:preflight
-```
 
 ## Install and Run via npm/npx
 
@@ -173,29 +147,6 @@ or:
 npx -y proton-pass-community-mcp --allow-version-drift
 ```
 
-Release operations for maintainers are documented in [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md).
-
-## Anonymized Demo Shell (Docker)
-
-Use this when recording demos and you want a neutral workspace path in tooling metadata:
-
-```bash
-npm run demo:shell
-```
-
-This launches a container with the project mounted at `/workspace/project`.
-
-To run a single command instead of an interactive shell:
-
-```bash
-npm run demo:shell -- npm run check
-```
-
-Notes:
-
-- Shell prompt aliases/PS1 tweaks only change terminal display; they do not change real working-directory metadata emitted by tools.
-- For true path anonymization in logs, run the host/tooling process from inside this containerized workspace.
-
 ## MCP Client Configuration
 
 Example MCP server config using `npx` package execution:
@@ -211,38 +162,6 @@ Example MCP server config using `npx` package execution:
 }
 ```
 
-If you are developing locally from source, use a direct local build path:
-
-Example MCP server config using command-line args:
-
-```json
-{
-  "mcpServers": {
-    "proton-pass-community-mcp": {
-      "command": "node",
-      "args": ["/absolute/path/to/proton-pass-community-mcp/dist/index.js", "--allow-version-drift"]
-    }
-  }
-}
-```
-
-Example MCP server config using environment overrides:
-
-```json
-{
-  "mcpServers": {
-    "proton-pass": {
-      "command": "node",
-      "args": ["/absolute/path/to/proton-pass-community-mcp/dist/index.js"],
-      "env": {
-        "PASS_CLI_BIN": "pass-cli",
-        "PASS_CLI_ALLOW_VERSION_DRIFT": "true"
-      }
-    }
-  }
-}
-```
-
 ## Authentication Model
 
 1. Authentication is user-managed outside MCP with `pass-cli login`.
@@ -250,21 +169,15 @@ Example MCP server config using environment overrides:
 3. On auth failure, tools return standardized `AUTH_*` errors and a retry instruction.
 4. The MCP server does not collect credentials, OTP codes, private keys, or PAT values.
 5. PAT-backed login does not change the boundary: login/logout remain outside MCP, and PAT provisioning is not currently exposed as an MCP tool surface.
-6. For project development, the canonical `pass-cli` entrypoint is the repo wrapper (`npm run pass -- <args>` / `scripts/pass-dev.sh <args>`), not bare `pass-cli`.
-7. The repo wrapper isolates project auth into `.tmp/proton-pass-dev-session` and avoids default keychain/keyring access, but it does not by itself prove the correct account is active; use `scripts/pass-dev-preflight.sh` or `npm run pass:dev:preflight` to assert the expected throwaway account.
-8. Use `check_status` once as a session preflight (not per tool call); rely on `AUTH_*` fallback errors if the session later expires.
-9. `check_status` compares your local CLI version against the development baseline and reports a version assessment for LLMs:
+6. Use `check_status` once as a session preflight (not per tool call); rely on `AUTH_*` fallback errors if the session later expires.
+7. `check_status` compares your local CLI version against the compatibility baseline and reports a version assessment for LLMs:
    - `equal`: exact semver match
    - `compatible`: semver differs but appears compatible by policy
    - `possibly_incompatible`: semver indicates potential drift, or version parsing/execution prevented a strict comparison
-10. Version assessments are advisory. `check_status` is marked as an MCP error only when connectivity/authentication fails.
-11. There is no MCP-specific API token auth layer in this server. Authentication methods are those supported by `pass-cli` in the server process environment.
-12. Agent provisioning and agent-token login also remain outside MCP. `agentReason` is an audit explanation, not a credential or authorization grant. It is forwarded only to that invocation as `PROTON_PASS_AGENT_REASON`; the server does not invent reasons or mutate its process environment. Non-agent sessions can omit it except on the four mutation tools listed above. Permission/capability denials remain errors rather than instructions to reauthenticate.
-13. A valid reason does not make mutation and audit delivery atomic. Never automatically retry a failed mutation: inspect its state first. `check_status` uses `info` plus `--version`; it is a session preflight, not proof that every capability or remote API call will succeed.
-
-### Test Account Workflow
-
-For disposable test-account usage in local development and CI (including account preflight checks and session isolation), see [docs/testing/TEST_ACCOUNT_WORKFLOW.md](./docs/testing/TEST_ACCOUNT_WORKFLOW.md).
+8. Version assessments are advisory. `check_status` is marked as an MCP error only when connectivity/authentication fails.
+9. There is no MCP-specific API token auth layer in this server. Authentication methods are those supported by `pass-cli` in the server process environment.
+10. Agent provisioning and agent-token login also remain outside MCP. `agentReason` is an audit explanation, not a credential or authorization grant. It is forwarded only to that invocation as `PROTON_PASS_AGENT_REASON`; the server does not invent reasons or mutate its process environment. Non-agent sessions can omit it except on the four mutation tools listed above. Permission/capability denials remain errors rather than instructions to reauthenticate.
+11. A valid reason does not make mutation and audit delivery atomic. Never automatically retry a failed mutation: inspect its state first. `check_status` uses `info` plus `--version`; it is a session preflight, not proof that every capability or remote API call will succeed.
 
 ## Startup Flags
 
@@ -275,21 +188,13 @@ Equivalent environment variable:
 - `PASS_CLI_ALLOW_VERSION_DRIFT=true|false` (accepted truthy values: `true`, `1`, `yes`, `on`; falsy: `false`, `0`, `no`, `off`)
 - If both are set, the CLI flag takes precedence.
 
-Example:
-
-```bash
-npm run dev -- --allow-version-drift
-```
-
 ## Notes
 
 - This is not an official Proton project.
 - This project currently targets Proton Pass via `pass-cli` only.
 - See [ROADMAP.md](./ROADMAP.md) for planned features.
 - In addition to the MCP server, there is an agent [skill file](./skills/pass-cli-mcp/SKILL.md) that is intended to be integrated with this MCP - however, it is currently only a draft.
-- Developer runtime configuration and validation workflows are documented in [CONTRIBUTING.md](./CONTRIBUTING.md).
-- Disposable account setup and contributor/CI guidance are documented in [docs/testing/TEST_ACCOUNT_WORKFLOW.md](./docs/testing/TEST_ACCOUNT_WORKFLOW.md).
-- See [CONTRIBUTING.md](./CONTRIBUTING.md) if you're interested in contributing to this project. Contributors are welcome.
+- Contributions are welcome. See [CONTRIBUTING.md](./CONTRIBUTING.md) if you're interested in contributing to this project.
 
 LICENSE
 

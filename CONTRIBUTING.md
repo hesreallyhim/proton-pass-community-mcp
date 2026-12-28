@@ -29,6 +29,21 @@ npm run mcp:inspect:smoke
 
 CI runs these checks on Node.js 24 and 26.
 
+### Running a Local Build
+
+Use `npm run dev` to run from source, or `npm run build` to compile the server. To connect an MCP client to the compiled build:
+
+```json
+{
+  "mcpServers": {
+    "proton-pass-community-mcp": {
+      "command": "node",
+      "args": ["/absolute/path/to/proton-pass-community-mcp/dist/index.js", "--allow-version-drift"]
+    }
+  }
+}
+```
+
 ## Runtime Configuration (Developer)
 
 Startup flags:
@@ -50,17 +65,19 @@ Disposable test account workflow:
   - `scripts/pass ...` (shell wrapper)
   - `scripts/pass-dev.sh ...` (direct wrapper)
 - Do not use bare `pass-cli` for normal project development/testing unless you are intentionally bypassing the repo safety conventions.
-- For anonymized demo sessions, use `npm run demo:shell` (container path: `/workspace/project`).
 - `scripts/pass-dev.sh` defaults to `PROTON_PASS_KEY_PROVIDER=fs` and avoids keyring/keychain access unless explicitly overridden.
 - Repo-local session isolation prevents accidental reuse of your default desktop/session state, but it does not by itself guarantee the correct account; use `scripts/pass-dev-preflight.sh` to assert the expected throwaway account before integration/destructive testing.
-- Full local + CI workflow is documented in `docs/testing/TEST_ACCOUNT_WORKFLOW.md`.
-- MCP integration auth options and one-time provider validation (`keyring`, `fs`, `env`) are also documented in `docs/testing/TEST_ACCOUNT_WORKFLOW.md`.
+- Account preflight and authentication commands are documented in the [maintainer guide](./docs/MAINTAINERS.md#throwaway-cli-auth-quick-commands).
 
 Precedence:
 
 1. `--allow-version-drift` (if explicitly set)
 2. `PASS_CLI_ALLOW_VERSION_DRIFT`
 3. default `false`
+
+### Demo Shell
+
+With Docker running, use `npm run demo:shell` for an interactive shell with the repository mounted at `/workspace/project`. To run a single command, use `npm run demo:shell -- npm run check`. For recordings that need anonymized paths, run the tooling inside the container; changing the host shell prompt does not change paths emitted by host processes.
 
 ## Validation / QA
 
@@ -99,7 +116,7 @@ Use `npm run mcp:inspect:smoke` for the fully isolated, noninteractive fixture c
 
 It is recommended to open an issue regarding any substantial change before beginning to work on a contribution. The current rehabilitation preserves the existing 47-tool surface, including gated writes. The elicitation-based authorization design in the tool schema plan remains a proposal; do not infer that it is implemented from the roadmap.
 
-Administrative maintainer workflows (release operations, upstream watch triage, metadata upkeep) are documented in `MAINTAINERS.md`.
+Administrative maintainer workflows (release operations, upstream watch triage, metadata upkeep) are documented in [docs/MAINTAINERS.md](./docs/MAINTAINERS.md).
 
 ## Commit and PR Policy
 
