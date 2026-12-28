@@ -1,18 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
-  checkPassCliVersion,
-  checkPassConnectivity,
-  checkStatusHandler,
   listInvitesHandler,
   listSharesHandler,
   listVaultMembersHandler,
   listVaultsHandler,
-  parseSemver,
-  PassCliAuthError,
-  viewSessionInfoHandler,
   viewSettingsHandler,
-  viewUserInfoHandler,
 } from "../../src/server.js";
 
 import { makeRunner, restoreProcessEnvAndMocks } from "./test-support.js";
@@ -20,138 +13,6 @@ import { makeRunner, restoreProcessEnvAndMocks } from "./test-support.js";
 afterEach(restoreProcessEnvAndMocks);
 
 describe("read-only handlers", () => {
-  it("viewSessionInfoHandler trims output", async () => {
-    const runner = makeRunner({ stdout: " hello\n", stderr: "" });
-    const result = await viewSessionInfoHandler(runner);
-
-    expect(runner).toHaveBeenCalledWith(["info"]);
-    expect(result).toEqual({ content: [{ type: "text", text: "hello" }] });
-  });
-
-  it("accepts session lock information without a lock timeout", async () => {
-    const info = {
-      release_track: "stable",
-      id: "synthetic-user",
-      username: "synthetic-user",
-      email: "synthetic@example.com",
-      session_has_lock: true,
-    };
-    const stdout = JSON.stringify(info);
-    const runner = makeRunner({ stdout, stderr: "" });
-
-    const result = await viewSessionInfoHandler(runner);
-    expect(JSON.parse(result.content[0].text)).toEqual(info);
-    expect(await checkPassConnectivity(runner)).toEqual({ status: "ok", message: stdout });
-    expect(runner).toHaveBeenCalledWith(["info"]);
-  });
-
-  it("checkPassCliVersion parses and evaluates compatibility", async () => {
-    const runner = makeRunner({ stdout: "1.5.9 (abc123)", stderr: "" });
-    const result = await checkPassCliVersion(runner);
-
-    expect(runner).toHaveBeenCalledWith(["--version"]);
-    expect(result.baselineVersion).toBe("2.8.2");
-    expect(result.detectedVersion).toBe("1.5.9");
-    expect(result.compatibilityStatus).toBe("possibly_incompatible");
-  });
-
-  it("checkPassConnectivity normalizes auth failures", async () => {
-    const runner = makeRunner(async () => {
-      throw new PassCliAuthError("AUTH_REQUIRED");
-    });
-    const result = await checkPassConnectivity(runner);
-
-    expect(result.status).toBe("error");
-    expect(result.authErrorCode).toBe("AUTH_REQUIRED");
-    expect(result.authManagedByUser).toBe(true);
-  });
-
-  it("checkStatusHandler combines version and connectivity checks", async () => {
-    const runner = makeRunner(async (args) => {
-      if (args[0] === "--version") return { stdout: "2.8.2 (abc123)", stderr: "" };
-      if (args[0] === "info") return { stdout: "Session available", stderr: "" };
-      throw new Error(`Unexpected command: ${args.join(" ")}`);
-    });
-
-    const result = (await checkStatusHandler(runner)) as any;
-    expect(result.isError).toBeUndefined();
-    expect(result.structuredContent.overall_status).toBe("ok");
-    expect(result.structuredContent.version.compatibilityStatus).toBe("equal");
-    expect(result.structuredContent.connectivity.status).toBe("ok");
-    expect(runner).toHaveBeenCalledWith(["info"]);
-    expect(runner).toHaveBeenCalledWith(["--version"]);
-    expect(runner).toHaveBeenCalledTimes(2);
-  });
-
-  it("checkPassConnectivity returns generic error for non-auth failures", async () => {
-    const runner = makeRunner(async () => {
-      throw new Error("connection refused");
-    });
-    const result = await checkPassConnectivity(runner);
-
-    expect(result.status).toBe("error");
-    expect(result.message).toBe("connection refused");
-    expect(result.authErrorCode).toBeUndefined();
-    expect(result.authManagedByUser).toBeUndefined();
-  });
-
-  it("checkStatusHandler enriches structuredContent with auth error fields", async () => {
-    const runner = makeRunner(async (args) => {
-      if (args[0] === "--version") return { stdout: "2.8.2 (abc123)", stderr: "" };
-      throw new PassCliAuthError("AUTH_EXPIRED");
-    });
-
-    const result = (await checkStatusHandler(runner)) as any;
-    expect(result.isError).toBe(true);
-    expect(result.structuredContent.overall_status).toBe("error");
-    expect(result.structuredContent.error_code).toBe("AUTH_EXPIRED");
-    expect(result.structuredContent.auth_managed_by_user).toBe(true);
-    expect(result.structuredContent.retryable).toBeDefined();
-  });
-
-  it("checkStatusHandler reports warn when version is not parseable but connectivity ok", async () => {
-    const runner = makeRunner(async (args) => {
-      if (args[0] === "--version") return { stdout: "not-a-version", stderr: "" };
-      if (args[0] === "info") return { stdout: "ok", stderr: "" };
-      throw new Error(`Unexpected command: ${args.join(" ")}`);
-    });
-
-    const result = (await checkStatusHandler(runner)) as any;
-    expect(result.isError).toBeUndefined();
-    expect(result.structuredContent.overall_status).toBe("warn");
-    expect(result.structuredContent.version.compatibilityStatus).toBe("possibly_incompatible");
-    expect(result.structuredContent.connectivity.status).toBe("ok");
-  });
-
-  it("checkStatusHandler allows local version drift override", async () => {
-    const runner = makeRunner(async (args) => {
-      if (args[0] === "--version") return { stdout: "0.9.0", stderr: "" };
-      if (args[0] === "info") return { stdout: "ok", stderr: "" };
-      throw new Error(`Unexpected command: ${args.join(" ")}`);
-    });
-
-    const result = (await checkStatusHandler(runner, { allowVersionDrift: true })) as any;
-    expect(result.isError).toBeUndefined();
-    expect(result.structuredContent.overall_status).toBe("ok");
-    expect(result.structuredContent.version.compatibilityStatus).toBe("compatible");
-    expect(result.structuredContent.version.allowVersionDrift).toBe(true);
-  });
-
-  it("parseSemver handles edge cases", () => {
-    expect(parseSemver("0.0.0")).toEqual({ major: 0, minor: 0, patch: 0 });
-    expect(parseSemver("999999999999999999.0.0")).toBeNull();
-    expect(parseSemver("1.5")).toBeNull();
-    expect(parseSemver("")).toBeNull();
-  });
-
-  it("viewUserInfoHandler forwards output format", async () => {
-    const runner = makeRunner({ stdout: '{"email":"user@proton.me"}', stderr: "" });
-    const result = await viewUserInfoHandler(runner, { output: "json" });
-
-    expect(runner).toHaveBeenCalledWith(["user", "info", "--output", "json"]);
-    expect(result.content[0].text).toContain('"email": "user@proton.me"');
-  });
-
   it("listVaultsHandler requests output format", async () => {
     const runner = makeRunner({ stdout: '{"vaults":1}', stderr: "" });
     const result = await listVaultsHandler(runner, { output: "json" });

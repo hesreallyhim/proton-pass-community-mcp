@@ -173,7 +173,7 @@ async function checkRequiredWriteReasons(client, fixture) {
 
 async function checkRead(client, fixture) {
   const result = await client.callTool(
-    { name: "list_items", arguments: { shareId: "smoke-share", output: "json" } },
+    { name: "list_items", arguments: { shareId: "smoke-share" } },
     undefined,
     REQUEST_OPTIONS,
   );

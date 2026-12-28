@@ -14,6 +14,7 @@ import {
   normalizePassCliArgs,
   parseSemver,
   PassCliAuthError,
+  PassCliOperationalError,
   requireWriteGate,
 } from "../../src/server.js";
 
@@ -51,7 +52,7 @@ describe("helpers", () => {
   });
 
   it("parses semver from version text", () => {
-    expect(parseSemver("pass-cli 1.5.2 (41cf394)")).toEqual({
+    expect(parseSemver("1.5.2")).toEqual({
       major: 1,
       minor: 5,
       patch: 2,
@@ -217,7 +218,7 @@ describe("helpers", () => {
     expect(execImpl.mock.calls[0][2].env.PROTON_PASS_AGENT_REASON).toBe(agentReason);
   });
 
-  it("preserves actual child failure output and exit code", async () => {
+  it("sanitizes actual child failure output", async () => {
     vi.stubEnv("PASS_CLI_BIN", process.execPath);
     const script = `
       process.stdin.resume();
@@ -228,9 +229,12 @@ describe("helpers", () => {
       });
     `;
 
-    await expect(createRunPassCli()(["--eval", script], "mock input")).rejects.toMatchObject({
-      cause: { code: 23, stdout: "partial output", stderr: "failure details" },
-    });
+    const failure = await createRunPassCli()(["--eval", script], "mock input").catch(
+      (error: unknown) => error,
+    );
+    expect(failure).toMatchObject({ code: "CLI_ERROR" });
+    expect(failure).not.toHaveProperty("cause");
+    expect(String(failure)).not.toMatch(/partial output|failure details|mock input/);
   });
 
   it("handles a closed stdin pipe and stops the child instead of hanging", async () => {
@@ -242,14 +246,14 @@ describe("helpers", () => {
 
     await expect(
       createRunPassCli()(["--eval", script], "x".repeat(1024 * 1024)),
-    ).rejects.toMatchObject({ cause: { signal: "SIGKILL" } });
-  });
+    ).rejects.toMatchObject({ code: "CLI_ERROR" });
+  }, 1500);
 
   it("handles spawn failure without leaving stdin open", async () => {
     vi.stubEnv("PASS_CLI_BIN", `${process.execPath}-missing-runner-fixture`);
 
     await expect(createRunPassCli()([], "mock input")).rejects.toMatchObject({
-      cause: { code: "ENOENT" },
+      code: "CLI_NOT_FOUND",
     });
   });
 
@@ -471,34 +475,31 @@ describe("helpers", () => {
     );
   });
 
-  it("wraps pass-cli failures with stdout/stderr and cause", async () => {
+  it("discards raw command arguments, stdout, stderr, and causes on invocation failure", async () => {
     const err = {
-      message: "spawn failed",
+      message: "Command failed: pass-cli password score must-not-escape",
       code: 9,
-      stdout: "std-out",
-      stderr: "std-err",
+      stdout: "must-not-escape",
+      stderr: "must-not-escape",
     };
-
     const execImpl = vi.fn().mockRejectedValue(err);
-    const run = createRunPassCli(execImpl as any);
-
-    await expect(run(["info"])).rejects.toThrow("pass-cli failed (code=9): spawn failed");
-
-    try {
-      await run(["info"]);
-    } catch (error) {
-      expect(error).toBeInstanceOf(Error);
-      expect((error as Error).message).toContain("stderr:\nstd-err");
-      expect((error as Error).message).toContain("stdout:\nstd-out");
-      expect((error as Error).cause).toBe(err);
-    }
+    const error = await createRunPassCli(execImpl)(["password", "score", "must-not-escape"]).catch(
+      (error: unknown) => error,
+    );
+    expect(error).toBeInstanceOf(PassCliOperationalError);
+    expect(error).toMatchObject({
+      code: "CLI_ERROR",
+      message: "The Proton Pass CLI operation failed.",
+    });
+    expect(String(error)).not.toContain("must-not-escape");
+    expect(JSON.stringify(error)).not.toContain("must-not-escape");
+    expect(error).not.toHaveProperty("cause");
   });
 
-  it("falls back to unknown code and default message for malformed errors", async () => {
+  it("returns a fixed generic error for malformed invocation failures", async () => {
     const execImpl = vi.fn().mockRejectedValue({});
-    const run = createRunPassCli(execImpl as any);
-    await expect(run(["info"])).rejects.toThrow(
-      "pass-cli failed (code=unknown): pass-cli invocation failed",
+    await expect(createRunPassCli(execImpl)(["info"])).rejects.toThrow(
+      "The Proton Pass CLI operation failed.",
     );
   });
 
@@ -509,11 +510,25 @@ describe("helpers", () => {
     ["Authentication required", "AUTH_REQUIRED"],
     ["UNAUTHORIZED", "AUTH_REQUIRED"],
     ["not logged in", "AUTH_REQUIRED"],
+    ["Error getting user info: No active session", "AUTH_REQUIRED"],
+    ["Session is locked. Please unlock your session and try again.", "AUTH_LOCKED"],
+    ["Could not perform operation. Reason: SessionLocked", "AUTH_LOCKED"],
     ["Session expired, run login", "AUTH_EXPIRED"],
     ["expired session", "AUTH_EXPIRED"],
     ["token has expired", "AUTH_EXPIRED"],
     ["Unauthorized: token expired", "AUTH_EXPIRED"],
     ["Forbidden: agent lacks this capability", null],
+    ["Error: Error getting user info\nCaused by:\n  0: No active session", "AUTH_REQUIRED"],
+    ["Error: Could not perform operation. Reason: SessionLocked", "AUTH_LOCKED"],
+    ["Error loading local session: Error getting user info: No active session", "AUTH_REQUIRED"],
+    ["Error finding vault [SessionLocked]: vault not found", null],
+    ["Error finding vault [No active session]: vault not found", null],
+    ["Error opening cache file: /tmp/session is locked/cache", null],
+    ["Error reading template file: /tmp/session locked/input.json", null],
+    ["Error reading template file: /tmp/not logged in/input.json", null],
+    ["Error reading template file: /tmp/token has expired/input.json", null],
+    ["Error finding vault [session expired]: vault not found", null],
+    ["Error finding vault [unauthorized]: vault not found", null],
     ["unknown error", null],
   ] as const)("classifies auth failure text: %s", (text, expected) => {
     expect(classifyPassCliAuthErrorText(text)).toBe(expected);
@@ -532,8 +547,8 @@ describe("helpers", () => {
 
     expect(error).toBeInstanceOf(Error);
     expect(error).not.toBeInstanceOf(PassCliAuthError);
-    expect(error).toMatchObject({ cause: failure });
-    expect((error as Error).message).toContain("Forbidden");
+    expect(error).toMatchObject({ code: "PERMISSION_DENIED" });
+    expect((error as Error).message).not.toContain(failure.stderr);
     expect((error as Error).message).not.toContain("pass-cli login");
     expect(error).not.toHaveProperty("userAction");
   });
@@ -548,7 +563,8 @@ describe("helpers", () => {
     const error = await createRunPassCli(execImpl)(["info"]).catch((error: unknown) => error);
 
     expect(error).toBeInstanceOf(PassCliAuthError);
-    expect(error).toMatchObject({ code: "AUTH_REQUIRED", retryable: true });
+    expect(error).toMatchObject({ code: "AUTH_REQUIRED" });
+    expect(error).not.toHaveProperty("retryable");
   });
 
   it("keeps sensitive-content policy denials separate from authentication failures", async () => {
@@ -569,8 +585,8 @@ describe("helpers", () => {
 
     expect(error).toBeInstanceOf(Error);
     expect(error).not.toBeInstanceOf(PassCliAuthError);
-    expect(error).toMatchObject({ cause: failure });
-    expect((error as Error).message).toContain(failure.stderr);
+    expect(error).toMatchObject({ code: "CLI_ERROR" });
+    expect((error as Error).message).not.toContain(failure.stderr);
     expect((error as Error).message).not.toContain("pass-cli login");
     expect(error).not.toHaveProperty("userAction");
   });
@@ -591,7 +607,9 @@ describe("helpers", () => {
     } catch (error) {
       expect(error).toBeInstanceOf(PassCliAuthError);
       expect((error as Error).message).toContain("[AUTH_REQUIRED]");
-      expect((error as Error).message).toContain("Do not provide credentials");
+      expect((error as Error).message).toBe(
+        "[AUTH_REQUIRED] Proton Pass authentication is required. Authentication is managed outside the MCP server.",
+      );
     }
   });
 

@@ -21,7 +21,7 @@ import {
 } from "./constants.js";
 
 export const listItemsInputSchema = z
-  .object({
+  .strictObject({
     vaultName: z.string().max(255).optional().describe(VAULT_NAME_SCOPE_DESCRIPTION),
     shareId: z.string().max(100).optional().describe(SHARE_ID_SCOPE_DESCRIPTION),
     filterType: z.enum(ITEM_FILTER_TYPES).optional().describe(FILTER_TYPE_DESCRIPTION),
@@ -35,10 +35,6 @@ export const listItemsInputSchema = z
       .optional()
       .describe(PAGE_SIZE_DESCRIPTION),
     cursor: z.string().max(20).optional().describe(CURSOR_DESCRIPTION),
-    output: z
-      .enum(["json", "human"])
-      .default("json")
-      .describe("Legacy format hint; output always contains JSON item references without secrets"),
   })
   .refine(
     (input) => {

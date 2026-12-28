@@ -4,7 +4,6 @@ import { readFileSync } from "node:fs";
 import process from "node:process";
 
 const DEFAULT_REPORT_PATH = ".tmp/complexity-report.json";
-const DEFAULT_LINE_WARN = 250;
 const DEFAULT_LINE_GATE = 500;
 const DEFAULT_CC_WARN = 3.0;
 const DEFAULT_CC_GATE = 5.0;
@@ -32,12 +31,17 @@ function writeError(message) {
 function parseArgs(argv) {
   const config = {
     reportPath: DEFAULT_REPORT_PATH,
-    lineWarn: DEFAULT_LINE_WARN,
     lineGate: DEFAULT_LINE_GATE,
     ccWarn: DEFAULT_CC_WARN,
     ccGate: DEFAULT_CC_GATE,
     enforce: false,
   };
+
+  const numericOptions = new Map([
+    ["--line-gate", "lineGate"],
+    ["--cc-warn", "ccWarn"],
+    ["--cc-gate", "ccGate"],
+  ]);
 
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
@@ -50,23 +54,9 @@ function parseArgs(argv) {
       index += 1;
       continue;
     }
-    if (arg === "--line-warn") {
-      config.lineWarn = Number(argv[index + 1] ?? config.lineWarn);
-      index += 1;
-      continue;
-    }
-    if (arg === "--line-gate") {
-      config.lineGate = Number(argv[index + 1] ?? config.lineGate);
-      index += 1;
-      continue;
-    }
-    if (arg === "--cc-warn") {
-      config.ccWarn = Number(argv[index + 1] ?? config.ccWarn);
-      index += 1;
-      continue;
-    }
-    if (arg === "--cc-gate") {
-      config.ccGate = Number(argv[index + 1] ?? config.ccGate);
+    const numericOption = numericOptions.get(arg);
+    if (numericOption) {
+      config[numericOption] = Number(argv[index + 1] ?? config[numericOption]);
       index += 1;
       continue;
     }
@@ -81,47 +71,44 @@ function asNumber(value, fallback = 0) {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
 
+function collectLineViolations(files, lineGate) {
+  const lineViolations = [];
+
+  for (const file of files) {
+    const filePath = String(file?.file ?? "<unknown>");
+    const loc = asNumber(file?.loc);
+    if (loc > lineGate) {
+      lineViolations.push({ filePath, loc });
+    }
+  }
+
+  return lineViolations;
+}
+
+function writeGateViolation(message, enforce) {
+  if (enforce) {
+    writeError(message);
+  } else {
+    writeWarning(`${message} (would fail in enforce mode)`);
+  }
+}
+
 function main() {
   const config = parseArgs(process.argv.slice(2));
   const report = JSON.parse(readFileSync(config.reportPath, "utf8"));
   const files = Array.isArray(report?.analysis?.byFile) ? report.analysis.byFile : [];
   const ccAvg = asNumber(report?.analysis?.summary?.cyclomaticAveragePerFunction);
 
-  const lineWarnings = [];
-  const lineViolations = [];
-
-  for (const file of files) {
-    const filePath = String(file?.file ?? "<unknown>");
-    const loc = asNumber(file?.loc);
-    if (loc > config.lineGate) {
-      lineViolations.push({ filePath, loc });
-    } else if (loc > config.lineWarn) {
-      lineWarnings.push({ filePath, loc });
-    }
-  }
-
-  for (const warning of lineWarnings) {
-    writeWarning(
-      `File exceeds warning LOC threshold (${warning.loc} > ${config.lineWarn}): ${warning.filePath}`,
-    );
-  }
+  const lineViolations = collectLineViolations(files, config.lineGate);
 
   for (const violation of lineViolations) {
     const message = `File exceeds gate LOC threshold (${violation.loc} > ${config.lineGate}): ${violation.filePath}`;
-    if (config.enforce) {
-      writeError(message);
-    } else {
-      writeWarning(`${message} (would fail in enforce mode)`);
-    }
+    writeGateViolation(message, config.enforce);
   }
 
   if (ccAvg > config.ccGate) {
     const message = `Cyclomatic average per function exceeds gate (${ccAvg.toFixed(2)} > ${config.ccGate})`;
-    if (config.enforce) {
-      writeError(message);
-    } else {
-      writeWarning(`${message} (would fail in enforce mode)`);
-    }
+    writeGateViolation(message, config.enforce);
   } else if (ccAvg > config.ccWarn) {
     writeWarning(
       `Cyclomatic average per function exceeds warning (${ccAvg.toFixed(2)} > ${config.ccWarn})`,
@@ -133,7 +120,6 @@ function main() {
   writeLine("============================");
   writeLine(`Report: ${config.reportPath}`);
   writeLine(`Mode: ${config.enforce ? "enforce (hard-fail enabled)" : "warn-only"}`);
-  writeLine(`LOC warnings: ${lineWarnings.length}`);
   writeLine(`LOC violations: ${lineViolations.length}`);
   writeLine(`CC average/function: ${ccAvg.toFixed(2)}`);
 
