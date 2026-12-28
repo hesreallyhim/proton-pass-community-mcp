@@ -1,11 +1,6 @@
----
-name: tool-reference
-description: Current MCP tool inputs, output contracts, resources, and authorization requirements.
----
-
 # Tool Reference
 
-This document describes the implemented MCP surface. Input schemas are published through `tools/list`; the tables below summarize their selectors and results. See the [README](../README.md) for installation and client configuration.
+This document describes the implemented MCP surface. Input schemas are published through `tools/list`; the tables below summarize their selectors and results.
 
 ## General Behavior
 

@@ -1,6 +1,6 @@
 # Maintainers
 
-Release and upstream-maintenance procedures for project maintainers. Development and testing workflows belong in [CONTRIBUTING.md](../CONTRIBUTING.md); implemented contracts are in the [tool reference](./TOOL_REFERENCE.md).
+Release and upstream-maintenance procedures for project maintainers.
 
 ## Releases
 
