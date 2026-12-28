@@ -22,6 +22,23 @@ export const createLoginItemInputSchema = z.object({
   confirm: confirmInput,
 });
 
+const extraFieldTemplateSchema = z
+  .object({
+    kind: z.enum(["text", "hidden", "totp"]).describe("Extra field type"),
+    title: z.string().max(255).describe("Extra field display name"),
+    value: z
+      .string()
+      .max(10000)
+      .optional()
+      .describe("Field value; omission defaults to empty upstream"),
+  })
+  .strict();
+
+const extraFieldsInput = z
+  .array(extraFieldTemplateSchema)
+  .optional()
+  .describe("Optional extra fields");
+
 export const loginItemTemplateSchema = z
   .object({
     title: z.string().max(255).describe("Title of the login item"),
@@ -30,6 +47,7 @@ export const loginItemTemplateSchema = z
     email: z.string().max(255).nullable().optional().describe("Optional email"),
     password: z.string().max(1024).nullable().optional().describe("Optional password"),
     totp_uri: z.string().max(2048).nullable().optional().describe("Optional TOTP URI or secret"),
+    extra_fields: extraFieldsInput,
   })
   .strict();
 
@@ -125,6 +143,7 @@ export const customItemTemplateSchema = z
     title: z.string().max(255).describe("Title of the custom item"),
     note: z.string().max(10000).nullable().optional().describe("Optional note"),
     sections: z.array(customTemplateSectionSchema).optional().describe("Optional custom sections"),
+    extra_fields: extraFieldsInput,
   })
   .strict();
 
@@ -139,6 +158,7 @@ export const createCustomItemInputSchema = z.object({
 export const identityItemTemplateSchema = z
   .object({
     title: z.string().max(255),
+    extra_fields: extraFieldsInput,
     note: z.string().max(255).nullable().optional(),
     full_name: z.string().max(255).nullable().optional(),
     email: z.string().max(320).nullable().optional(),

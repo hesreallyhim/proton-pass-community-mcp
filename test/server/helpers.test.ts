@@ -487,6 +487,43 @@ describe("helpers", () => {
     expect(error).not.toHaveProperty("userAction");
   });
 
+  it("classifies the incomplete-session diagnostic as authentication required", async () => {
+    const execImpl = vi.fn().mockRejectedValue({
+      message: "command failed",
+      code: 1,
+      stderr:
+        "This operation requires an authenticated client. If no login is in progress, run 'pass-cli logout' and log in again",
+    });
+    const error = await createRunPassCli(execImpl)(["info"]).catch((error: unknown) => error);
+
+    expect(error).toBeInstanceOf(PassCliAuthError);
+    expect(error).toMatchObject({ code: "AUTH_REQUIRED", retryable: true });
+  });
+
+  it("keeps sensitive-content policy denials separate from authentication failures", async () => {
+    const failure = {
+      message: "command failed",
+      code: 1,
+      stderr: "Viewing the contents of this item is not allowed by policy",
+    };
+    const execImpl = vi.fn().mockRejectedValue(failure);
+    const error = await createRunPassCli(execImpl)([
+      "item",
+      "view",
+      "--share-id",
+      "synthetic-share",
+      "--item-id",
+      "synthetic-item",
+    ]).catch((error: unknown) => error);
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(PassCliAuthError);
+    expect(error).toMatchObject({ cause: failure });
+    expect((error as Error).message).toContain(failure.stderr);
+    expect((error as Error).message).not.toContain("pass-cli login");
+    expect(error).not.toHaveProperty("userAction");
+  });
+
   it("surfaces standardized auth errors from pass-cli failures", async () => {
     const execImpl = vi.fn().mockRejectedValue({
       message: "command failed",

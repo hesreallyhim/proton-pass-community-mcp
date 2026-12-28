@@ -34,9 +34,7 @@ export const createVaultInputSchema = z.object({
 });
 
 export const updateVaultInputSchema = z.object({
-  agentReason: agentReasonInput.describe(
-    "Required before update: upstream validates agent reasons after mutation",
-  ),
+  agentReason: agentReasonInput.describe("Audit reason required before updating"),
   shareId: z.string().max(100).optional().describe("Share ID of the vault to update"),
   vaultName: z.string().max(255).optional().describe("Name of the vault to update"),
   newName: z.string().max(255).describe("New name for the vault"),

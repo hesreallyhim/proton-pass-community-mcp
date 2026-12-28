@@ -10,7 +10,7 @@ if [[ "$cmd1" == "info" ]]; then
 fi
 
 if [[ "$cmd1" == "--version" ]]; then
-  printf '2.3.3 (mock)\n'
+  printf '2.8.2 (mock)\n'
   exit 0
 fi
 

@@ -52,6 +52,61 @@ describe("server setup", () => {
     }
   });
 
+  it("publishes extra-field schemas and rejects incompatible inputs before dispatch", async () => {
+    process.env.ALLOW_WRITE = "1";
+    const runner = makeRunner({ stdout: "created", stderr: "" });
+    const server = createServer({ runPassCli: runner });
+    const client = new Client({ name: "template-contract-test", version: "1.0.0" });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    try {
+      await server.connect(serverTransport);
+      await client.connect(clientTransport);
+      const listed = await client.listTools();
+      for (const name of [
+        "create_login_item_from_template",
+        "create_custom_item",
+        "create_identity_item",
+      ]) {
+        const tool = listed.tools.find((entry) => entry.name === name);
+        const template = tool?.inputSchema.properties?.template as any;
+        const fields = template.properties.extra_fields;
+        expect(template.additionalProperties).toBe(false);
+        expect(template.required).not.toContain("extra_fields");
+        expect(fields.type).toBe("array");
+        expect(fields.items.additionalProperties).toBe(false);
+        expect(fields.items.properties.kind.enum).toEqual(["text", "hidden", "totp"]);
+        expect(fields.items.required).toEqual(["kind", "title"]);
+        expect(fields.items.properties.value.type).toBe("string");
+
+        const result = await client.callTool({
+          name,
+          arguments: {
+            template: {
+              title: "Synthetic item",
+              extra_fields: [{ kind: "timestamp", title: "Date", value: "1" }],
+            },
+            confirm: true,
+          },
+        });
+        expect(result.isError).toBe(true);
+      }
+      const result = await client.callTool({
+        name: "inject",
+        arguments: {
+          inFile: "synthetic.env",
+          outFile: "synthetic-output.env",
+          fileMode: "4755",
+          confirm: true,
+        },
+      });
+      expect(result.isError).toBe(true);
+      expect(runner).not.toHaveBeenCalled();
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
   it("registers item template resources and serves JSON payloads", async () => {
     const runner = makeRunner({ stdout: "", stderr: "" });
     const server = createServer({ runPassCli: runner });
@@ -83,7 +138,7 @@ describe("server setup", () => {
     expect(indexPayload.template_types).toEqual(
       expect.arrayContaining(["login", "note", "credit-card", "wifi", "custom", "identity"]),
     );
-    expect(indexPayload.pass_cli_version).toContain("2.3.3");
+    expect(indexPayload.pass_cli_version).toContain("2.8.2");
 
     const loginResult = await resources["pass://templates/item-create/login"].readCallback(
       new URL("pass://templates/item-create/login"),

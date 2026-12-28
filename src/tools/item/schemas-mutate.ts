@@ -26,9 +26,7 @@ export const moveItemInputSchema = z
 
 export const updateItemInputSchema = z
   .object({
-    agentReason: agentReasonInput.describe(
-      "Required before update: upstream validates agent reasons after mutation",
-    ),
+    agentReason: agentReasonInput.describe("Audit reason required before updating"),
     shareId: z.string().max(100).optional().describe("Share ID containing the item"),
     vaultName: z.string().max(255).optional().describe("Vault name containing the item"),
     itemId: z.string().max(100).optional().describe("Item ID to update"),
@@ -45,9 +43,7 @@ export const updateItemInputSchema = z
 
 export const trashItemInputSchema = z
   .object({
-    agentReason: agentReasonInput.describe(
-      "Required before trashing: upstream validates agent reasons after mutation",
-    ),
+    agentReason: agentReasonInput.describe("Audit reason required before trashing"),
     shareId: z.string().max(100).optional().describe("Share ID containing the item"),
     vaultName: z.string().max(255).optional().describe("Vault name containing the item"),
     itemId: z.string().max(100).optional().describe("Item ID to trash"),
@@ -63,9 +59,7 @@ export const trashItemInputSchema = z
 
 export const untrashItemInputSchema = z
   .object({
-    agentReason: agentReasonInput.describe(
-      "Required before restoring: upstream validates agent reasons after mutation",
-    ),
+    agentReason: agentReasonInput.describe("Audit reason required before restoring"),
     shareId: z.string().max(100).optional().describe("Share ID containing the item"),
     vaultName: z.string().max(255).optional().describe("Vault name containing the item"),
     itemId: z.string().max(100).optional().describe("Item ID to restore"),
