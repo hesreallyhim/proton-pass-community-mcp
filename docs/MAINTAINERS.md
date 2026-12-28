@@ -4,7 +4,19 @@ Release and upstream-maintenance procedures for project maintainers.
 
 ## Releases
 
-[Release Please](../.github/workflows/release-please.yml) creates version and changelog PRs from commits on `main`. Publishing a stable GitHub release triggers the [npm publishing workflow](../.github/workflows/publish-npm.yml), which checks out the release tag, validates the package, attaches the tarball, checksum, and Sigstore bundle to the release, and publishes to npm using trusted publishing through the `npm-publish` environment.
+[Release Please](../.github/workflows/release-please.yml) uses [manifest configuration](../release-please-config.json) to maintain version and changelog PRs on `main`. Merging a release PR creates a draft GitHub release and its tag, then dispatches the [publishing workflow](../.github/workflows/publish-npm.yml) on that tag through the `npm-publish` environment.
+
+The publishing workflow accepts stable versions (`X.Y.Z`) and numbered betas (`X.Y.Z-beta.N`). Betas are marked as GitHub prereleases and published under npm's `beta` tag; stable releases use `latest`. Use a `Release-As:` commit footer to request an exact version from Release Please.
+
+The publishing workflow validates the package, builds and signs its tarball, and attaches the tarball, checksum, and Sigstore bundle while the release is a draft. It then publishes the GitHub release and sends that exact tarball to npm using trusted publishing. Published releases are immutable.
+
+To resume an interrupted publication, dispatch the publishing workflow on its release tag:
+
+```bash
+gh workflow run publish-npm.yml --ref vX.Y.Z --repo hesreallyhim/proton-pass-community-mcp
+```
+
+For a published release, the workflow downloads and verifies its existing assets without rebuilding or replacing them. An existing npm version is accepted only when its integrity matches the tarball; otherwise the workflow stops.
 
 ## Upstream Release Watch
 
