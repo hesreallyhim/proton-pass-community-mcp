@@ -1,6 +1,12 @@
 import type { PassCliRunner } from "../pass-cli/runner.js";
 import type { PassCliVersionPolicy } from "../pass-cli/version.js";
-import { checkStatusHandler } from "../tools/check-status.js";
+import { checkCliVersionHandler } from "../tools/check-cli-version.js";
+import {
+  diagnosticInputSchema,
+  checkSessionOutputSchema,
+  checkCliVersionOutputSchema,
+  viewUserInfoOutputSchema,
+} from "../tools/diagnostic-schemas.js";
 import { injectHandler, injectInputSchema, runHandler, runInputSchema } from "../tools/contents.js";
 import {
   inviteAcceptHandler,
@@ -18,11 +24,7 @@ import {
   scorePasswordHandler,
   scorePasswordInputSchema,
 } from "../tools/password.js";
-import {
-  viewSessionInfoHandler,
-  viewUserInfoHandler,
-  viewUserInfoInputSchema,
-} from "../tools/session.js";
+import { checkSessionHandler, viewUserInfoHandler } from "../tools/session.js";
 import {
   settingsSetDefaultVaultHandler,
   settingsSetDefaultVaultInputSchema,
@@ -59,17 +61,26 @@ export function createCoreToolDefinitions(
   versionPolicy: PassCliVersionPolicy = {},
 ): ToolDefinition[] {
   return [
-    noInputTool(
-      "view_session_info",
-      "View current Proton Pass session/account summary from pass-cli info.",
-      () => viewSessionInfoHandler(passCli),
-    ),
-    noInputTool(
-      "check_status",
-      "Run preflight checks for connectivity/authentication and CLI version compatibility.",
-      () => checkStatusHandler(passCli, versionPolicy),
-      false,
-    ),
+    {
+      ...inputTool(
+        "check_session",
+        "Check the Proton Pass CLI session without account details. Successful preflight does not guarantee every remote operation or permission.",
+        diagnosticInputSchema,
+        () => checkSessionHandler(passCli),
+        false,
+      ),
+      outputSchema: checkSessionOutputSchema,
+    },
+    {
+      ...inputTool(
+        "check_cli_version",
+        "Check the installed Proton Pass CLI version and advisory compatibility without checking authentication.",
+        diagnosticInputSchema,
+        () => checkCliVersionHandler(passCli, versionPolicy),
+        false,
+      ),
+      outputSchema: checkCliVersionOutputSchema,
+    },
     inputTool(
       "inject",
       "Inject secrets from Proton Pass references into a template file.",
@@ -82,12 +93,16 @@ export function createCoreToolDefinitions(
       runInputSchema,
       (input) => runHandler(passCli, input),
     ),
-    inputTool(
-      "view_user_info",
-      "View Proton user profile/account details from pass-cli user info.",
-      viewUserInfoInputSchema,
-      (input) => viewUserInfoHandler(passCli, input),
-    ),
+    {
+      ...inputTool(
+        "view_user_info",
+        "View Proton account email, plan, limits, storage, and lock timeout. Returns a validated JSON profile; use check_session for preflight without account details.",
+        diagnosticInputSchema,
+        () => viewUserInfoHandler(passCli),
+        false,
+      ),
+      outputSchema: viewUserInfoOutputSchema,
+    },
     inputTool(
       "list_vaults",
       "List vaults accessible to the current authenticated user.",

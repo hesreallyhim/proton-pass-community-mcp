@@ -94,8 +94,7 @@ export async function createCreditCardItemHandler(
 export async function createWifiItemHandler(passCli: PassCliRunner, input: CreateWifiItemInput) {
   requireWriteGate(input.confirm);
 
-  // The CLI requires --share-id for flag-based WiFi creation, even with --vault-name.
-  // Its template route supports all existing scope modes and keeps secrets off argv.
+  // Template stdin supports all existing scope modes and keeps secrets off argv.
   const args: string[] = ["item", "create", "wifi", "--from-template", "-"];
   appendOptionalScopeArgs(args, input.shareId, input.vaultName);
   const template = {

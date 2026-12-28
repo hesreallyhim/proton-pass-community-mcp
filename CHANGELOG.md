@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.1.0-beta.1](https://github.com/hesreallyhim/proton-pass-community-mcp/compare/v2.0.0...v2.1.0-beta.1) (2026-12-28)
+
+
+### Features
+
+* item attachments and field types ([#286](https://github.com/hesreallyhim/proton-pass-community-mcp/issues/286)) ([e8e3cd1](https://github.com/hesreallyhim/proton-pass-community-mcp/commit/e8e3cd1ff75405db76d1aa4487c34bc472915800))
+
+
+### Bug Fixes
+
+* support immutable releases and beta publishing ([#288](https://github.com/hesreallyhim/proton-pass-community-mcp/issues/288)) ([2eb0ce7](https://github.com/hesreallyhim/proton-pass-community-mcp/commit/2eb0ce720d602502e72e4cf4fb1042d93e61590d))
+
 ## [2.0.0](https://github.com/hesreallyhim/proton-pass-community-mcp/compare/v1.1.2...v2.0.0) (2026-08-29)
 
 

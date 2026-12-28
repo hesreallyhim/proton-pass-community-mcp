@@ -11,6 +11,7 @@ import type {
   UpdateItemInput,
 } from "./schemas-mutate.js";
 import { requireWriteGate } from "../shared/write-gate.js";
+import { updateItemInputSchema } from "./schemas-mutate.js";
 
 export async function moveItemHandler(passCli: PassCliRunner, input: MoveItemInput) {
   requireWriteGate(input.confirm);
@@ -49,7 +50,16 @@ export async function moveItemHandler(passCli: PassCliRunner, input: MoveItemInp
 
 export async function updateItemHandler(
   passCli: PassCliRunner,
-  { shareId, vaultName, itemId, itemTitle, fields, confirm, agentReason }: UpdateItemInput,
+  {
+    shareId,
+    vaultName,
+    itemId,
+    itemTitle,
+    fields,
+    fieldType,
+    confirm,
+    agentReason,
+  }: UpdateItemInput,
 ) {
   requireWriteGate(confirm);
 
@@ -57,6 +67,8 @@ export async function updateItemHandler(
   appendOptionalScopeArgs(args, shareId, vaultName);
   appendRequiredItemSelectorArgs(args, itemId, itemTitle);
   for (const field of fields) args.push("--field", field);
+  const validatedFieldType = updateItemInputSchema.shape.fieldType.parse(fieldType);
+  if (validatedFieldType) args.push("--field-type", validatedFieldType);
 
   const { stdout, stderr } = await invokeWithAgentReason(
     passCli,
