@@ -383,7 +383,7 @@ Current source-derived updates: optional `agentReason` applies to the seven crea
 
 1. Docs verification (snapshot `v1.5.2` and `protonpass.github.io`, checked on March 6, 2026): explicit template schema examples are login-centric upstream.
 2. Empirical validation against the throwaway account on March 6, 2026 (`scripts/pass-dev.sh`) confirmed `--get-template` and `--from-template` support for `note`, `credit-card`, `custom`, `wifi`, and `identity` (in addition to `login`).
-3. Inferred per-type template contracts are documented in `docs/testing/ITEM_CREATE_TEMPLATE_SCHEMA_INFERENCE.md` and should be treated as tested working contracts, not authoritative upstream schema guarantees.
+3. Per-type template contracts and their validation limits are documented in the [CLI compatibility reference](./testing/PASS_CLI_2.3.3_COMPATIBILITY.md#existing-template-resources).
 4. `item create <type> --get-template` outputs should be treated as templates/examples, not strict schemas; `wifi` template defaults are a concrete case where baseline output is not directly create-ready.
 5. Additional-properties probe (March 6, 2026): unknown template keys are accepted by parser/create flow across tested types, but spot-check persistence indicates they are ignored/dropped; MCP contracts should not assume unknown keys become stored fields.
 6. Template-backed creation tools (`create_login_item_from_template`, `create_custom_item`, `create_identity_item`) use explicit strict schemas (`additionalProperties: false` behavior at MCP validation layer).
