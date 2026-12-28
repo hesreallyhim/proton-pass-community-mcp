@@ -1,127 +1,50 @@
 # Maintainers
 
-Administrative and release-operational guidance for project maintainers.
-
-## Scope
-
-This document covers maintainer-only operational concerns. Contributor-facing coding guidance belongs in `CONTRIBUTING.md`.
+Release and upstream-maintenance procedures for project maintainers. Development and testing workflows belong in [CONTRIBUTING.md](../CONTRIBUTING.md); implemented contracts are in the [tool reference](./TOOL_REFERENCE.md).
 
 ## Releases
 
-[Release Please](../.github/workflows/release-please.yml) creates version and changelog PRs from commits on `main`. Publishing a stable GitHub release triggers the [npm publishing workflow](../.github/workflows/publish-npm.yml), which checks out the release tag, validates the package, attaches the tarball, checksum, and signature to the release, and publishes to npm using trusted publishing through the `npm-publish` environment.
+[Release Please](../.github/workflows/release-please.yml) creates version and changelog PRs from commits on `main`. Publishing a stable GitHub release triggers the [npm publishing workflow](../.github/workflows/publish-npm.yml), which checks out the release tag, validates the package, attaches the tarball, checksum, and Sigstore bundle to the release, and publishes to npm using trusted publishing through the `npm-publish` environment.
 
-## CI Workflow: Upstream Watch
+## Upstream Release Watch
 
-Workflow file: `.github/workflows/upstream-pass-cli-watch.yml`
+The [upstream watch workflow](../.github/workflows/upstream-pass-cli-watch.yml) runs daily and on manual dispatch. It uses [check-pass-cli-upstream.mjs](../scripts/check-pass-cli-upstream.mjs) to compare tracked release metadata with the highest semantic version returned by the GitHub Tags API. The matching changelog entry supplies the release date.
 
-Purpose:
+When the version changes, or the same version has a different known release date, the workflow updates [PASS_CLI_SOURCE_METADATA.json](./upstream/PASS_CLI_SOURCE_METADATA.json) and opens or updates a metadata PR. Release changes are handled as a successful workflow result; a failed run indicates an operational error to investigate.
 
-1. Detect whether tracked upstream references changed.
-2. Alert maintainers when baseline references are stale.
+The metadata separates observed releases from reviewed compatibility:
 
-What it checks:
+| Fields                                                                                  | Meaning                                                                                                   |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `latest_known_version`, `latest_known_version_published_date`                           | Release information observed by the watch.                                                                |
+| `latest_known_version_source`, `latest_known_version_changelog_source`, `upstream_repo` | Sources used to obtain release information.                                                               |
+| `last_checked_utc`                                                                      | Check time recorded when changed metadata is synchronized.                                                |
+| `reviewed_version`, `reviewed_commit`                                                   | Version and source commit whose compatibility has been reviewed. The watch does not advance these fields. |
 
-1. `latest_known_version`
-2. `latest_known_version_published_date`
-3. `last_checked_utc`
+The watch detects release metadata changes; compatibility requires source review and contract checks.
 
-Source of truth for tracked values:
+### Reviewing a Watch PR
 
-1. `docs/upstream/PASS_CLI_SOURCE_METADATA.json`
+1. Confirm the reported version and date against the linked upstream sources.
+2. Compare the relevant command interfaces and output shapes with the reviewed source commit.
+3. Update affected schemas, handlers, fixtures, and current documentation, then run the contributor checks.
+4. Advance `reviewed_version` and `reviewed_commit` after the compatibility review. Keep the server baseline and template snapshot metadata consistent with that review.
+5. Use the [approved live-testing workflow](../CONTRIBUTING.md#live-integration-testing) if runtime verification is needed. Template drift and probe scripts are local tools that invoke the CLI; they are separate from the release watch.
 
-Important constraint:
-
-1. This workflow is **not** a drift detector.
-2. It does not determine contract/behavior compatibility changes.
-3. It only reports that upstream references moved.
-
-Template drift workflow policy:
-
-1. `.github/workflows/pass-cli-template-drift-weekly.yml` is manual-dispatch only.
-2. Use it when upstream watch (or other signals) indicate follow-up CLI contract verification is warranted.
-
-## Maintainer CTA When Upstream Watch Fails
-
-1. Review workflow output and confirm the new version metadata.
-2. Decide whether the update implies actionable drift for this project.
-3. If accepted, update `docs/upstream/PASS_CLI_SOURCE_METADATA.json`:
-   - `latest_known_version`
-   - `latest_known_version_published_date`
-   - `last_checked_utc`
-4. If needed, run local triage:
-   - `pass-cli --version`
-   - relevant `pass-cli <command> --help`
-   - optional local docs cache fetch (`npm run docs:sync:pass-cli -- <ref>`)
-   - note: current upstream tags use unprefixed semver values such as `1.10.0`
-5. Record resulting decisions in docs/tests and merge.
-
-## Documentation Convention: Front Matter
-
-Maintain a YAML front matter block on all maintained documentation pages.
-
-Required minimum keys:
-
-1. `name`
-2. `description`
-
-Recommended pattern:
-
-```yaml
----
-name: short-kebab-name
-description: One-sentence summary of canonical purpose.
----
-```
-
-Notes:
-
-1. Use stable `name` values for cross-reference consistency.
-2. Keep `description` concrete and operational (not marketing text).
-
-## Throwaway CLI Auth Quick Commands
-
-Use the repo wrapper for all project-side CLI calls. Canonical npm entrypoint:
+### Local Metadata Check
 
 ```bash
-npm run pass -- <pass-cli-args...>
+npm run check:upstream:pass-cli
 ```
 
-Equivalent shell wrapper:
+The command exits with code 2 when release metadata differs, 1 on an operational error, and 0 when unchanged. Add `-- --sync-metadata` to synchronize detected metadata changes locally.
+
+## Upstream Documentation Cache
+
+Fetch upstream documentation for a specific tag or commit when source review needs it:
 
 ```bash
-scripts/pass-dev.sh <pass-cli-args...>
+npm run docs:sync:pass-cli -- <ref>
 ```
 
-Do not use bare `pass-cli` for normal project work if you want the repo-local session/key-provider guardrails.
-
-Local throwaway login + guardrail preflight:
-
-```bash
-scripts/pass-dev.sh login
-export PASS_DEV_EXPECTED_ACCOUNT=<throwaway-account-identifier>
-scripts/pass-dev-preflight.sh
-```
-
-The wrapper keeps auth in the repo-local session dir and avoids default keychain/keyring access, but the preflight is what actually verifies the active account matches the throwaway target.
-
-Quick verification:
-
-```bash
-scripts/pass-dev.sh info
-scripts/pass-dev.sh user info --output json
-```
-
-CI-style PAT auth pattern (`env` key provider; inject `PROTON_PASS_PAT` from the CI secret store):
-
-```bash
-export PROTON_PASS_KEY_PROVIDER=env
-export PROTON_PASS_ENCRYPTION_KEY=<ci-secret-value>
-scripts/pass-dev.sh login --pat "$PROTON_PASS_PAT"
-scripts/pass-dev-preflight.sh <throwaway-account-identifier>
-```
-
-Cleanup:
-
-```bash
-scripts/pass-dev.sh logout
-```
+Use the literal upstream ref, for example `2.8.2`. The command stores the documentation under the ignored `docs/upstream/pass-cli/<ref>/` directory; upstream documentation snapshots are not committed.

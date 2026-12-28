@@ -77,7 +77,7 @@ The server exposes the following MCP tool surface:
 | `generate_totp`                   | Generate TOTP from secret/URI                    |
 | `score_password`                  | Score password strength                          |
 
-Coverage goal: provide comprehensive support for Proton Pass CLI workflows that fit MCP tool semantics. Intentionally excluded are CLI behaviors that are purely interactive or otherwise not a good fit for reliable MCP tool execution.
+See the [tool reference](./docs/TOOL_REFERENCE.md) for inputs, outputs, and resource contracts.
 
 The `search_items` operation is additional functionality that is not provided by the base CLI.
 
@@ -85,7 +85,7 @@ Mutative tools require write gate opt-in (`ALLOW_WRITE=1`) and explicit per-call
 
 `update_item` supports text, hidden, and TOTP types for new custom fields. Existing fields retain their types. `list_item_attachments` returns metadata without downloading file contents; `upload_item_attachment` reads a file on the server host and requires the write gate and confirmation.
 
-**Audit reasons:** `update_item`, `trash_item`, `untrash_item`, and `update_vault` require an explicit `agentReason` for every session type. The server validates the reason before invoking the CLI. Other audited tools accept an optional `agentReason`; see [audit-reason policy](./docs/TOOL_SCHEMA_PLAN.md#cli-compatibility-policy).
+**Audit reasons:** `update_item`, `trash_item`, `untrash_item`, and `update_vault` require an explicit `agentReason` for every session type. The server validates the reason before invoking the CLI. Other audited tools accept an optional `agentReason`.
 
 ## Available Resources
 
