@@ -11,15 +11,8 @@ export async function checkCliVersionHandler(
   return diagnosticResult(checkCliVersionOutputSchema, {
     detected_version: version.detectedVersion,
     baseline_version: version.baselineVersion,
-    assessment: version.errorCode ? null : version.compatibilityStatus,
+    assessment: version.compatibilityStatus,
     allow_version_drift: version.allowVersionDrift,
-    ...(version.errorCode
-      ? {
-          error: {
-            code: version.errorCode,
-            message: "Unable to determine the Proton Pass CLI version.",
-          },
-        }
-      : {}),
+    ...(version.error ? { error: version.error } : {}),
   });
 }

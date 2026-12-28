@@ -19,6 +19,7 @@ const pkg = JSON.parse(readFileSync(join(__dirname, "..", "package.json"), "utf8
 export * from "./pass-cli/errors.js";
 export * from "./pass-cli/log.js";
 export * from "./pass-cli/output.js";
+export * from "./pass-cli/operational-errors.js";
 export * from "./pass-cli/runner.js";
 export * from "./pass-cli/version.js";
 export * from "./resources/item-create-templates.js";

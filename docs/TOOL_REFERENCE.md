@@ -5,6 +5,7 @@ This document describes the implemented MCP surface. Input schemas are published
 ## General Behavior
 
 - Item discovery returns metadata references; use `view_item` for item contents or a selected field.
+- CLI invocation failures return fixed messages without command arguments, raw stdout/stderr, or local paths.
 - Selected read tools return `structuredContent` alongside the same JSON serialized in `content`. Other tools return formatted JSON or plain text in `content`.
 - Authentication, PAT administration, CLI installation and updates, and SSH-agent lifecycle are managed outside this MCP server.
 
@@ -205,11 +206,11 @@ The inventory contains only registered tools. `?` marks an optional input; `conf
 
 ### Diagnostic Responses
 
-`check_session`, `view_user_info`, and `check_cli_version` accept only `{}`. They publish output schemas and return the same validated JSON in `structuredContent` and text content. Failures set `isError: true` and include `error: {code, message, user_action?}` without raw CLI output. Codes are `AUTH_REQUIRED`, `AUTH_EXPIRED`, `AUTH_LOCKED`, `CLI_ERROR`, and `INVALID_RESPONSE`; only authentication failures provide login or unlock instructions.
+`check_session`, `view_user_info`, and `check_cli_version` accept only `{}`. They publish output schemas and return the same validated JSON in `structuredContent` and text content. Failures set `isError: true` and include `error: {code, message, user_action?}` without raw CLI output. Session/profile error codes distinguish `AUTH_REQUIRED`, `AUTH_EXPIRED`, `AUTH_LOCKED`, `CLI_NOT_FOUND`, `CLI_NOT_EXECUTABLE`, `SESSION_STORAGE_ERROR`, `KEY_PROVIDER_ERROR`, `NETWORK_ERROR`, `PERMISSION_DENIED`, `CLI_ERROR`, and `INVALID_RESPONSE`. Known process codes and CLI diagnostics determine the category; unrecognized failures remain `CLI_ERROR`. Recovery instructions are fixed text; only authentication failures suggest login or unlock.
 
 - `check_session`: `{status, error?}`. Status is `authenticated`, `unauthenticated`, `locked`, or `error`. Success returns only `{"status":"authenticated"}`; all other states include an error. A configured lock does not imply the session is currently locked.
 - `view_user_info`: `{profile, error?}`. The profile contains `email` and `plan` strings; nonnegative safe-integer `storage_used` and `storage_quota`; and nullable nonnegative safe integers `subscription_end`, `vault_limit`, `alias_limit`, `totp_limit`, and `session_lock_after_seconds`. Subscription end is a Unix timestamp in seconds; storage is in bytes and lock timeout in seconds. Unknown fields are omitted. On failure, `profile` is null.
-- `check_cli_version`: `{detected_version, baseline_version, assessment, allow_version_drift, error?}`. Assessment is `equal`, `compatible`, or `possibly_incompatible`; mismatches are advisory. Execution or parsing failure sets detected version and assessment to null and includes an error, regardless of the drift override. This tool does not check authentication.
+- `check_cli_version`: `{detected_version, baseline_version, assessment, allow_version_drift, error?}`. Assessment is `equal`, `compatible`, or `possibly_incompatible`; mismatches are advisory. Execution or parsing failure sets detected version and assessment to null and includes an error, regardless of the drift override. This tool does not check authentication. Its error codes are limited to `CLI_NOT_FOUND`, `CLI_NOT_EXECUTABLE`, `CLI_ERROR`, and `INVALID_RESPONSE`. It parses only stdout in the single-line format `Proton Pass CLI <semver> (<hex-commit-or-unknown>)`; unrelated text and stderr cannot supply a version. Full prerelease/build identifiers are preserved. Prereleases are `possibly_incompatible` unless version drift is allowed.
 
 ### Vault Tools
 

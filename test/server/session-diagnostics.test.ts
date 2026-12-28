@@ -182,7 +182,7 @@ describe("session diagnostics", () => {
     ["3.0.0", true, "compatible"],
   ])("checks version %s with drift %s", async (version, allowVersionDrift, assessment) => {
     const runner = makeRunner({
-      stdout: `Proton Pass CLI ${version} (must-not-escape)`,
+      stdout: `Proton Pass CLI ${version} (281af0b)`,
       stderr: "",
     });
     const result = await checkCliVersionHandler(runner, { allowVersionDrift });
@@ -232,7 +232,9 @@ describe("session diagnostics", () => {
   it("publishes strict empty inputs, output schemas, and removes old tools over MCP", async () => {
     const runner = makeRunner(async (args) => ({
       stdout:
-        args[0] === "--version" ? "2.8.2" : JSON.stringify(args[0] === "info" ? session : profile),
+        args[0] === "--version"
+          ? "Proton Pass CLI 2.8.2 (unknown)"
+          : JSON.stringify(args[0] === "info" ? session : profile),
       stderr: "",
     }));
     const server = createServer({ runPassCli: runner });

@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 
 import { classifyPassCliAuthErrorText, PassCliAuthError } from "./errors.js";
+import { classifyOperationalError, PassCliOperationalError } from "./operational-errors.js";
 import {
   FORMAT_OUTPUT_COMMAND_PREFIXES,
   PATH_OUTPUT_COMMAND_PREFIXES,
@@ -24,7 +25,6 @@ type ExecFileAsyncLike = (
   },
 ) => Promise<{ stdout?: string | Buffer; stderr?: string | Buffer }>;
 
-const MAX_ERROR_OUTPUT_LENGTH = 500;
 const MAX_AGENT_REASON_LENGTH = 300;
 type OutputSemantics = "none" | "format" | "path";
 
@@ -133,12 +133,6 @@ const NAMED_VALUE_FLAGS = new Set([
   "--vault-name",
 ]);
 
-export function sanitizeCliOutput(text: string, maxLen = MAX_ERROR_OUTPUT_LENGTH): string {
-  const trimmed = text.trim();
-  if (trimmed.length <= maxLen) return trimmed;
-  return trimmed.slice(0, maxLen) + `\n... (truncated, ${trimmed.length - maxLen} chars omitted)`;
-}
-
 function startsWithCommandPrefix(args: readonly string[], prefix: readonly string[]): boolean {
   if (args.length < prefix.length) return false;
   for (let i = 0; i < prefix.length; i += 1) {
@@ -226,22 +220,13 @@ export function normalizePassCliArgs(args: readonly string[]): string[] {
 }
 
 function passCliInvocationError(error: any): Error {
-  const stderr = String(error?.stderr ?? "");
-  const stdout = String(error?.stdout ?? "");
-  const code = error?.code;
-  const message = error?.message ?? "pass-cli invocation failed";
-  const authCode = classifyPassCliAuthErrorText(
-    [stderr, stdout, message].filter(Boolean).join("\n"),
-  );
-  if (authCode) {
-    return new PassCliAuthError(authCode, stderr || stdout || message);
-  }
-  return new Error(
-    `pass-cli failed (code=${code ?? "unknown"}): ${sanitizeCliOutput(message)}\n` +
-      (stderr ? `stderr:\n${sanitizeCliOutput(stderr)}\n` : "") +
-      (stdout ? `stdout:\n${sanitizeCliOutput(stdout)}\n` : ""),
-    { cause: error },
-  );
+  const failure = classifyOperationalError(error ?? {});
+  if (failure !== "CLI_ERROR") return new PassCliOperationalError(failure);
+
+  // execFile's message contains argv and stdout may contain secrets; classify stderr only.
+  const authCode = classifyPassCliAuthErrorText(String(error?.stderr ?? ""));
+  if (authCode) return new PassCliAuthError(authCode);
+  return new PassCliOperationalError("CLI_ERROR");
 }
 
 export function createRunPassCli(

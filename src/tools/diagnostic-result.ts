@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { PassCliAuthError } from "../pass-cli/errors.js";
+import { PassCliOperationalError, operationalErrorInfo } from "../pass-cli/operational-errors.js";
 import { diagnosticErrorSchema } from "./diagnostic-schemas.js";
 
 export function diagnosticResult<T extends z.ZodObject>(schema: T, value: z.input<T>) {
@@ -29,6 +30,7 @@ export function diagnosticError(error: unknown): z.infer<typeof diagnosticErrorS
         "Run pass-cli login outside MCP using the same session configuration as this server.",
     };
   }
+  if (error instanceof PassCliOperationalError) return operationalErrorInfo(error.code);
   if (error instanceof SyntaxError || error instanceof z.ZodError) {
     return {
       code: "INVALID_RESPONSE",

@@ -1,9 +1,17 @@
 import { z } from "zod";
 
+import { OPERATIONAL_ERROR_CODES } from "../pass-cli/operational-errors.js";
+
 export const diagnosticInputSchema = z.strictObject({});
 
 export const diagnosticErrorSchema = z.object({
-  code: z.enum(["AUTH_REQUIRED", "AUTH_EXPIRED", "AUTH_LOCKED", "CLI_ERROR", "INVALID_RESPONSE"]),
+  code: z.enum([
+    "AUTH_REQUIRED",
+    "AUTH_EXPIRED",
+    "AUTH_LOCKED",
+    "INVALID_RESPONSE",
+    ...OPERATIONAL_ERROR_CODES,
+  ]),
   message: z.string(),
   user_action: z.string().optional(),
 });
@@ -36,13 +44,17 @@ export const viewUserInfoOutputSchema = z
   })
   .refine((value) => (value.profile !== null) === (value.error === undefined));
 
+const versionErrorSchema = diagnosticErrorSchema.extend({
+  code: z.enum(["CLI_NOT_FOUND", "CLI_NOT_EXECUTABLE", "CLI_ERROR", "INVALID_RESPONSE"]),
+});
+
 export const checkCliVersionOutputSchema = z
   .object({
     detected_version: z.string().nullable(),
     baseline_version: z.string(),
     assessment: z.enum(["equal", "compatible", "possibly_incompatible"]).nullable(),
     allow_version_drift: z.boolean(),
-    error: diagnosticErrorSchema.optional(),
+    error: versionErrorSchema.optional(),
   })
   .refine((value) =>
     value.error === undefined
