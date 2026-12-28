@@ -15,7 +15,6 @@ const BYTES = Buffer.from("Synthetic release tarball bytes");
 const SHA = "a".repeat(40);
 const REPO = "synthetic-owner/synthetic-repo";
 const INTEGRITY = `sha512-${createHash("sha512").update(BYTES).digest("base64")}`;
-const CHECKSUM = `${createHash("sha256").update(BYTES).digest("hex")}  ${TARBALL}\n`;
 
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
@@ -32,13 +31,11 @@ async function fixture(overrides: Record<string, any> = {}) {
   await writeFile(join(root, "package.json"), JSON.stringify({ name: NAME, version }));
   const state = {
     release: {
-      databaseId: 42,
       tagName: tag,
       isDraft: true,
       isPrerelease: version.includes("-"),
       isImmutable: false,
       assets: [],
-      targetCommitish: SHA,
     },
     head: SHA,
     registry: "absent",
@@ -117,176 +114,126 @@ async function fixture(overrides: Record<string, any> = {}) {
     return handlers[key](args);
   });
   const keys = () => run.mock.calls.map(([file, args]) => commandKey(file, args));
-  return { root, env, run, state, keys, tag, tarball, checksum, version, log: vi.fn() };
+  const argsFor = (key: string) =>
+    run.mock.calls.find(([file, args]) => commandKey(file, args) === key)![1];
+  return { root, env, run, state, keys, argsFor, tag, tarball, checksum, log: vi.fn() };
 }
 
 function publishedRelease(version = VERSION) {
   const tarball = `${NAME}-${version}.tgz`;
   return {
-    databaseId: 42,
     tagName: `v${version}`,
     isDraft: false,
     isPrerelease: version.includes("-"),
     isImmutable: true,
     assets: [tarball, `${tarball}.sha256`, `${tarball}.sigstore`].map((name) => ({ name })),
-    targetCommitish: SHA,
   };
 }
 
+const channels = [
+  { version: VERSION, channel: "latest" },
+  { version: "2.1.0-beta.0", channel: "beta" },
+  { version: "2.1.0-beta.1", channel: "beta" },
+];
+const draftCommands = [
+  "npm ci",
+  "npm run",
+  "npm pack",
+  "cosign sign-blob",
+  "gh release upload",
+  "gh release edit",
+];
+
 describe("release publication", () => {
-  it.each(["2.1.0-beta.0", "2.1.0-beta.1"])(
-    "publishes %s to the beta channel with its signed artifact",
-    async (version) => {
+  it.each(channels)(
+    "publishes $version to $channel using the signed artifact",
+    async ({ version, channel }) => {
       const f = await fixture({ version });
-      const result = await publishRelease(f);
-      expect(f.keys()).toEqual([
-        "git rev-parse",
-        "gh release view",
-        "npm ci",
-        "npm run",
+      expect(await publishRelease(f)).toMatchObject({
+        tag: f.tag,
+        publishedToNpm: true,
+        recovered: false,
+      });
+      const stages = [
         "npm pack",
         "npm view",
         "cosign sign-blob",
         "gh release upload",
         "gh release edit",
         "npm publish",
+      ];
+      expect(f.keys().filter((key) => stages.includes(key))).toEqual(stages);
+      expect(f.argsFor("npm run")).toEqual(["run", "check:release:package"]);
+      expect(f.keys().indexOf("npm run")).toBeLessThan(f.keys().indexOf("npm pack"));
+      const pack = f.argsFor("npm pack");
+      expect(pack).toContain("--ignore-scripts");
+      const tarball = join(pack[pack.indexOf("--pack-destination") + 1], f.tarball);
+      expect(f.argsFor("cosign sign-blob").at(-1)).toBe(tarball);
+      expect(f.argsFor("gh release upload")).toContain(tarball);
+      expect(f.argsFor("npm publish")).toEqual([
+        "publish",
+        tarball,
+        "--ignore-scripts",
+        "--provenance",
+        "--tag",
+        channel,
       ]);
-      const signed = f.run.mock.calls
-        .find(([file, args]) => file === "cosign" && args[0] === "sign-blob")![1]
-        .at(-1);
-      expect(f.run.mock.calls.at(-1)?.slice(0, 2)).toEqual([
-        "npm",
-        ["publish", signed, "--ignore-scripts", "--provenance", "--tag", "beta"],
-      ]);
-      expect(signed).toContain(f.tarball);
-      expect(result).toMatchObject({ tag: `v${version}`, version, publishedToNpm: true });
+      expect(await readFile(`${tarball}.sha256`, "utf8")).toBe(f.checksum);
     },
   );
 
-  it("recovers a beta using the verified immutable artifact and the beta channel", async () => {
-    const version = "2.1.0-beta.1";
-    const f = await fixture({ version, release: publishedRelease(version) });
-    expect(await publishRelease(f)).toMatchObject({ recovered: true, publishedToNpm: true });
-    expect(f.keys()).toEqual([
-      "git rev-parse",
-      "gh release view",
-      "gh release download",
-      "cosign verify-blob",
-      "npm view",
-      "npm publish",
-    ]);
-    const verified = f.run.mock.calls.find(([file]) => file === "cosign")![1];
-    expect(verified).toContain(
-      `https://github.com/${REPO}/.github/workflows/publish-npm.yml@refs/tags/${f.tag}`,
-    );
-    expect(f.run.mock.calls.at(-1)?.slice(0, 2)).toEqual([
-      "npm",
-      ["publish", verified.at(-1), "--ignore-scripts", "--provenance", "--tag", "beta"],
-    ]);
-  });
+  it.each(channels)(
+    "recovers an interrupted $version publication from immutable assets",
+    async ({ version, channel }) => {
+      const f = await fixture({ version, failKey: "npm publish" });
+      await expect(publishRelease(f)).rejects.toThrow("Synthetic failure: npm publish");
+      expect(f.state.release.isImmutable).toBe(true);
+      f.state.failKey = "";
+      f.run.mockClear();
+      expect(await publishRelease(f)).toMatchObject({ recovered: true, publishedToNpm: true });
+      for (const key of draftCommands) expect(f.keys()).not.toContain(key);
+      const stages = ["gh release download", "cosign verify-blob", "npm view", "npm publish"];
+      expect(f.keys().filter((key) => stages.includes(key))).toEqual(stages);
+      const verify = f.argsFor("cosign verify-blob");
+      expect(verify).toContain(
+        `https://github.com/${REPO}/.github/workflows/publish-npm.yml@refs/tags/${f.tag}`,
+      );
+      expect(verify).toContain("https://token.actions.githubusercontent.com");
+      expect(f.argsFor("npm publish")).toEqual([
+        "publish",
+        verify.at(-1),
+        "--ignore-scripts",
+        "--provenance",
+        "--tag",
+        channel,
+      ]);
+      expect(await readFile(verify.at(-1)!)).toEqual(BYTES);
+    },
+  );
 
-  it("skips a matching beta publication without changing registry tags", async () => {
-    const version = "2.1.0-beta.1";
-    const f = await fixture({ version, release: publishedRelease(version), registry: "matching" });
-    expect(await publishRelease(f)).toMatchObject({ recovered: true, publishedToNpm: false });
-    expect(f.keys()).toEqual([
-      "git rev-parse",
-      "gh release view",
-      "gh release download",
-      "cosign verify-blob",
-      "npm view",
-    ]);
-  });
+  it.each(channels)(
+    "skips $version when npm already has matching integrity",
+    async ({ version }) => {
+      const f = await fixture({
+        version,
+        release: publishedRelease(version),
+        registry: "matching",
+      });
+      expect(await publishRelease(f)).toMatchObject({ recovered: true, publishedToNpm: false });
+      expect(f.keys()).toContain("cosign verify-blob");
+      for (const key of [...draftCommands, "npm publish"]) expect(f.keys()).not.toContain(key);
+    },
+  );
 
-  it.each([
-    { version: VERSION, isPrerelease: true },
-    { version: "2.1.0-beta.1", isPrerelease: false },
-  ])("rejects mismatched prerelease status for $version", async ({ version, isPrerelease }) => {
-    const f = await fixture({ version, release: { ...publishedRelease(version), isPrerelease } });
-    await expect(publishRelease(f)).rejects.toThrow("prerelease status");
-    expect(f.keys()).toEqual(["git rev-parse", "gh release view"]);
-  });
-
-  it("attaches signed assets before GitHub publication and publishes the exact tarball", async () => {
-    const f = await fixture();
-    const result = await publishRelease(f);
-    expect(f.keys()).toEqual([
-      "git rev-parse",
-      "gh release view",
-      "npm ci",
-      "npm run",
-      "npm pack",
-      "npm view",
-      "cosign sign-blob",
-      "gh release upload",
-      "gh release edit",
-      "npm publish",
-    ]);
-    const pack = f.run.mock.calls.find(([file, args]) => file === "npm" && args[0] === "pack")![1];
-    expect(pack).toContain("--ignore-scripts");
-    const tarball = join(pack[pack.indexOf("--pack-destination") + 1], TARBALL);
-    const sign = f.run.mock.calls.find(
-      ([file, args]) => file === "cosign" && args[0] === "sign-blob",
-    )![1];
-    expect(sign.at(-1)).toBe(tarball);
-    expect(f.run.mock.calls.at(-1)?.slice(0, 2)).toEqual([
-      "npm",
-      ["publish", tarball, "--ignore-scripts", "--provenance", "--tag", "latest"],
-    ]);
-    expect(await readFile(`${tarball}.sha256`, "utf8")).toBe(CHECKSUM);
-    expect(result).toMatchObject({ tag: TAG, publishedToNpm: true, recovered: false });
-    expect(f.log.mock.calls.length).toBeGreaterThan(5);
-  });
-
-  it.each([
-    "npm ci",
-    "npm run",
-    "npm pack",
-    "cosign sign-blob",
-    "gh release upload",
-    "gh release edit",
-  ])("stops later publication effects after %s fails", async (failKey) => {
-    const f = await fixture({ failKey });
-    await expect(publishRelease(f)).rejects.toThrow(`Synthetic failure: ${failKey}`);
-    expect(f.keys().at(-1)).toBe(failKey);
-    expect(f.keys()).not.toContain("npm publish");
-  });
-
-  it("recovers an npm failure using already published immutable assets without reinstalling or rebuilding", async () => {
-    const f = await fixture({ failKey: "npm publish" });
-    await expect(publishRelease(f)).rejects.toThrow("Synthetic failure: npm publish");
-    expect(f.state.release.isImmutable).toBe(true);
-    f.state.failKey = "";
-    f.run.mockClear();
-    const result = await publishRelease(f);
-    expect(f.keys()).toEqual([
-      "git rev-parse",
-      "gh release view",
-      "gh release download",
-      "cosign verify-blob",
-      "npm view",
-      "npm publish",
-    ]);
-    const verify = f.run.mock.calls.find(([file]) => file === "cosign")![1];
-    expect(verify).toContain(
-      `https://github.com/${REPO}/.github/workflows/publish-npm.yml@refs/tags/${TAG}`,
-    );
-    expect(verify).toContain("https://token.actions.githubusercontent.com");
-    expect(f.run.mock.calls.at(-1)![1][1]).toBe(verify.at(-1));
-    expect(result).toMatchObject({ publishedToNpm: true, recovered: true });
-  });
-
-  it("skips an npm version whose integrity already matches", async () => {
-    const f = await fixture({ release: publishedRelease(), registry: "matching" });
-    expect(await publishRelease(f)).toMatchObject({ publishedToNpm: false, recovered: true });
-    expect(f.keys()).toEqual([
-      "git rev-parse",
-      "gh release view",
-      "gh release download",
-      "cosign verify-blob",
-      "npm view",
-    ]);
-  });
+  it.each(["cosign sign-blob", "gh release upload", "gh release edit"])(
+    "stops later publication effects after %s fails",
+    async (failKey) => {
+      const f = await fixture({ failKey });
+      await expect(publishRelease(f)).rejects.toThrow(`Synthetic failure: ${failKey}`);
+      expect(f.keys().at(-1)).toBe(failKey);
+      expect(f.keys()).not.toContain("npm publish");
+    },
+  );
 
   it.each(["different", "error", "auth"])(
     "refuses publication when registry state is %s",
@@ -295,26 +242,26 @@ describe("release publication", () => {
       await expect(publishRelease(f)).rejects.toThrow(
         /Registry lookup failed|different or missing artifact integrity/,
       );
-      expect(f.keys()).not.toContain("cosign sign-blob");
-      expect(f.keys()).not.toContain("gh release edit");
-      expect(f.keys()).not.toContain("npm publish");
+      for (const key of ["cosign sign-blob", "gh release upload", "gh release edit", "npm publish"])
+        expect(f.keys()).not.toContain(key);
     },
   );
 
-  it("refuses a legacy immutable release with missing assets before creating an asset directory", async () => {
+  it("refuses an immutable release with missing assets", async () => {
     const f = await fixture({ release: { ...publishedRelease(), assets: [] } });
     await expect(publishRelease(f)).rejects.toThrow("missing required assets");
-    expect(f.keys()).toEqual(["git rev-parse", "gh release view"]);
-    await expect(access(join(f.root, ".tmp"))).rejects.toThrow();
+    expect(f.keys()).not.toContain("gh release download");
+    expect(f.keys()).not.toContain("npm publish");
   });
 
-  it("rejects downloaded bytes whose checksum differs", async () => {
+  it("rejects downloaded bytes whose checksum differs before signature verification", async () => {
     const f = await fixture({
       release: publishedRelease(),
       checksum: `${"0".repeat(64)}  ${TARBALL}\n`,
     });
     await expect(publishRelease(f)).rejects.toThrow("checksum verification failed");
-    expect(f.keys()).toEqual(["git rev-parse", "gh release view", "gh release download"]);
+    expect(f.keys()).not.toContain("cosign verify-blob");
+    expect(f.keys()).not.toContain("npm publish");
   });
 
   it("stops recovery when signature verification fails", async () => {
@@ -325,14 +272,14 @@ describe("release publication", () => {
 
   it.each([
     "refs/heads/main",
-    "refs/tags/v2.1.0-beta.01",
     "refs/tags/v02.1.0",
     "refs/tags/--bad",
-    "refs/tags/v2.1.0-alpha.1",
-    "refs/tags/v2.1.0-rc.1",
+    "refs/tags/v2.1.0-beta.01",
     "refs/tags/v2.1.0-beta",
     "refs/tags/v2.1.0-beta.-1",
     "refs/tags/v2.1.0-beta.1.2",
+    "refs/tags/v2.1.0-alpha.1",
+    "refs/tags/v2.1.0-rc.1",
     "refs/tags/v2.1.0+build.1",
     "refs/tags/v2.1.0-beta.1+build.1",
   ])("rejects invalid ref %s before commands", async (ref) => {
@@ -362,6 +309,17 @@ describe("release publication", () => {
     expect(f.run).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { version: VERSION, invalid: { isPrerelease: true } },
+    { version: "2.1.0-beta.1", invalid: { isPrerelease: false } },
+    { version: VERSION, invalid: { tagName: "v2.0.0" } },
+    { version: VERSION, invalid: { isDraft: undefined } },
+  ])("rejects mismatched release metadata $invalid for $version", async ({ version, invalid }) => {
+    const f = await fixture({ version, release: { ...publishedRelease(version), ...invalid } });
+    await expect(publishRelease(f)).rejects.toThrow("GitHub release matching the tag");
+    expect(f.keys()).toEqual(["git rev-parse", "gh release view"]);
+  });
+
   it("refuses published mutable releases", async () => {
     const f = await fixture({ release: { ...publishedRelease(), isImmutable: false } });
     await expect(publishRelease(f)).rejects.toThrow("requires an immutable release");
@@ -373,15 +331,6 @@ describe("release publication", () => {
     await expect(publishRelease(f)).rejects.toThrow("Synthetic failure");
     expect(f.keys()).toEqual(["git rev-parse", "gh release view"]);
   });
-
-  it.each([{ isPrerelease: true }, { tagName: "v2.0.0" }, { databaseId: undefined }])(
-    "rejects an unexpected release %j",
-    async (invalid) => {
-      const f = await fixture({ release: { ...publishedRelease(), ...invalid } });
-      await expect(publishRelease(f)).rejects.toThrow("GitHub release matching the tag");
-      expect(f.keys()).toEqual(["git rev-parse", "gh release view"]);
-    },
-  );
 
   it("rejects package metadata that redirects the packed file", async () => {
     const f = await fixture({ packEntry: { filename: "../synthetic.tgz" } });

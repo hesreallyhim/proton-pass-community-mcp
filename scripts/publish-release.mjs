@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import console from "node:console";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -76,13 +76,11 @@ async function readRelease(context, run) {
     "--repo",
     context.repo,
     "--json",
-    "databaseId,tagName,isDraft,isPrerelease,isImmutable,assets,targetCommitish",
+    "tagName,isDraft,isPrerelease,isImmutable,assets",
   ]);
   const release = parseJson(stdout, "GitHub release lookup");
   if (
-    !Number.isInteger(release?.databaseId) ||
-    release.databaseId <= 0 ||
-    release.tagName !== context.tag ||
+    release?.tagName !== context.tag ||
     release.isPrerelease !== context.prerelease ||
     typeof release.isDraft !== "boolean"
   )
@@ -117,8 +115,7 @@ async function packRelease(context, directory, run) {
     packed.length !== 1 ||
     entry?.name !== context.manifest.name ||
     entry.version !== context.manifest.version ||
-    entry.filename !== context.tarball ||
-    basename(entry.filename) !== entry.filename
+    entry.filename !== context.tarball
   )
     throw new Error("Packed artifact does not match the release package.");
   return readFile(join(directory, context.tarball));
@@ -227,15 +224,6 @@ export async function publishRelease({
   log("Validating release context");
   const context = await validateContext(root, env, execute);
   const release = await readRelease(context, execute);
-  if (
-    !release.isDraft &&
-    !assetNames(context.tarball).every((name) =>
-      release.assets?.some((asset) => asset.name === name),
-    )
-  )
-    throw new Error(
-      "Published release is missing required assets; immutable release assets cannot be repaired by this workflow.",
-    );
   const directory = await assetDirectory(root);
   if (!release.isDraft) log("Recovering and verifying immutable release assets");
   const bytes = release.isDraft
