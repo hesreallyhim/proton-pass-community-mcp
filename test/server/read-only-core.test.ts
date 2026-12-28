@@ -28,12 +28,29 @@ describe("read-only handlers", () => {
     expect(result).toEqual({ content: [{ type: "text", text: "hello" }] });
   });
 
+  it("accepts session lock information without a lock timeout", async () => {
+    const info = {
+      release_track: "stable",
+      id: "synthetic-user",
+      username: "synthetic-user",
+      email: "synthetic@example.com",
+      session_has_lock: true,
+    };
+    const stdout = JSON.stringify(info);
+    const runner = makeRunner({ stdout, stderr: "" });
+
+    const result = await viewSessionInfoHandler(runner);
+    expect(JSON.parse(result.content[0].text)).toEqual(info);
+    expect(await checkPassConnectivity(runner)).toEqual({ status: "ok", message: stdout });
+    expect(runner).toHaveBeenCalledWith(["info"]);
+  });
+
   it("checkPassCliVersion parses and evaluates compatibility", async () => {
     const runner = makeRunner({ stdout: "1.5.9 (abc123)", stderr: "" });
     const result = await checkPassCliVersion(runner);
 
     expect(runner).toHaveBeenCalledWith(["--version"]);
-    expect(result.baselineVersion).toBe("2.3.3");
+    expect(result.baselineVersion).toBe("2.8.2");
     expect(result.detectedVersion).toBe("1.5.9");
     expect(result.compatibilityStatus).toBe("possibly_incompatible");
   });
@@ -51,7 +68,7 @@ describe("read-only handlers", () => {
 
   it("checkStatusHandler combines version and connectivity checks", async () => {
     const runner = makeRunner(async (args) => {
-      if (args[0] === "--version") return { stdout: "2.3.3 (abc123)", stderr: "" };
+      if (args[0] === "--version") return { stdout: "2.8.2 (abc123)", stderr: "" };
       if (args[0] === "info") return { stdout: "Session available", stderr: "" };
       throw new Error(`Unexpected command: ${args.join(" ")}`);
     });
@@ -80,7 +97,7 @@ describe("read-only handlers", () => {
 
   it("checkStatusHandler enriches structuredContent with auth error fields", async () => {
     const runner = makeRunner(async (args) => {
-      if (args[0] === "--version") return { stdout: "2.3.3 (abc123)", stderr: "" };
+      if (args[0] === "--version") return { stdout: "2.8.2 (abc123)", stderr: "" };
       throw new PassCliAuthError("AUTH_EXPIRED");
     });
 
@@ -153,6 +170,24 @@ describe("read-only handlers", () => {
 
     expect(runner).toHaveBeenCalledWith(["share", "list", "--output", "json", ...args]);
     expect(result.content[0].text).toContain('"shares"');
+  });
+
+  it("listSharesHandler preserves folder shares in JSON output", async () => {
+    const payload = {
+      shares: [
+        {
+          id: "synthetic-folder-share",
+          name: "Synthetic folder",
+          share_type: "Folder",
+          share_role: "Viewer",
+        },
+      ],
+    };
+    const runner = makeRunner({ stdout: JSON.stringify(payload), stderr: "" });
+
+    const result = await listSharesHandler(runner, { output: "json" });
+    expect(JSON.parse(result.content[0].text)).toEqual(payload);
+    expect(runner).toHaveBeenCalledWith(["share", "list", "--output", "json"]);
   });
 
   it("listSharesHandler rejects conflicting selectors", async () => {

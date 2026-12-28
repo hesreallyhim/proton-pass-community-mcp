@@ -327,6 +327,57 @@ describe("helpers", () => {
       expected: ["item", "attachment", "download", "--output=--output"],
     },
     {
+      name: "attachment upload paths and names that look like options",
+      args: [
+        "item",
+        "attachment",
+        "upload",
+        "--file",
+        "--output",
+        "--name",
+        "--",
+        "--concurrency",
+        "2",
+      ],
+      expected: [
+        "item",
+        "attachment",
+        "upload",
+        "--file=--output",
+        "--name=--",
+        "--concurrency",
+        "2",
+      ],
+    },
+    {
+      name: "attachment list selectors while forcing JSON format",
+      args: [
+        "item",
+        "attachment",
+        "list",
+        "--vault-name",
+        "--",
+        "--item-title",
+        "-Entry",
+        "--output",
+        "human",
+      ],
+      expected: [
+        "item",
+        "attachment",
+        "list",
+        "--vault-name=--",
+        "--item-title=-Entry",
+        "--output",
+        "json",
+      ],
+    },
+    {
+      name: "typed update values that resemble options",
+      args: ["item", "update", "--field", "-key=value", "--field-type", "--output"],
+      expected: ["item", "update", "--field=-key=value", "--field-type=--output"],
+    },
+    {
       name: "env-file values while preserving every child argument",
       args: [
         "run",
@@ -483,6 +534,43 @@ describe("helpers", () => {
     expect(error).not.toBeInstanceOf(PassCliAuthError);
     expect(error).toMatchObject({ cause: failure });
     expect((error as Error).message).toContain("Forbidden");
+    expect((error as Error).message).not.toContain("pass-cli login");
+    expect(error).not.toHaveProperty("userAction");
+  });
+
+  it("classifies the incomplete-session diagnostic as authentication required", async () => {
+    const execImpl = vi.fn().mockRejectedValue({
+      message: "command failed",
+      code: 1,
+      stderr:
+        "This operation requires an authenticated client. If no login is in progress, run 'pass-cli logout' and log in again",
+    });
+    const error = await createRunPassCli(execImpl)(["info"]).catch((error: unknown) => error);
+
+    expect(error).toBeInstanceOf(PassCliAuthError);
+    expect(error).toMatchObject({ code: "AUTH_REQUIRED", retryable: true });
+  });
+
+  it("keeps sensitive-content policy denials separate from authentication failures", async () => {
+    const failure = {
+      message: "command failed",
+      code: 1,
+      stderr: "Viewing the contents of this item is not allowed by policy",
+    };
+    const execImpl = vi.fn().mockRejectedValue(failure);
+    const error = await createRunPassCli(execImpl)([
+      "item",
+      "view",
+      "--share-id",
+      "synthetic-share",
+      "--item-id",
+      "synthetic-item",
+    ]).catch((error: unknown) => error);
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(PassCliAuthError);
+    expect(error).toMatchObject({ cause: failure });
+    expect((error as Error).message).toContain(failure.stderr);
     expect((error as Error).message).not.toContain("pass-cli login");
     expect(error).not.toHaveProperty("userAction");
   });

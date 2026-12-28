@@ -1,6 +1,14 @@
 export type { ItemRef } from "./refs.js";
 
 export {
+  listItemAttachmentsInputSchema,
+  uploadItemAttachmentInputSchema,
+  type ListItemAttachmentsInput,
+  type UploadItemAttachmentInput,
+} from "./schemas-attachments.js";
+export { listItemAttachmentsHandler, uploadItemAttachmentHandler } from "./handlers-attachments.js";
+
+export {
   listItemsInputSchema,
   searchItemsInputSchema,
   type ListItemsInput,

@@ -45,7 +45,6 @@
     "pass": "scripts/pass",
     "pass:dev": "scripts/pass-dev.sh",
     "pass:dev:login:web": "scripts/pass-dev.sh login",
-    "pass:dev:login:interactive": "scripts/pass-dev.sh login --interactive",
     "pass:dev:info": "scripts/pass-dev.sh info",
     "pass:dev:user:json": "scripts/pass-dev.sh user info --output json",
     "pass:dev:preflight": "scripts/pass-dev-preflight.sh",

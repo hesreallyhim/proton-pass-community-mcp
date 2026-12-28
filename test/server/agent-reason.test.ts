@@ -17,6 +17,7 @@ const cases = [
   ["create_wifi_item", { title: "Test", ssid: "Test network", vaultName: "Work" }],
   ["create_custom_item", { template: { title: "Test" }, shareId: "s" }],
   ["create_identity_item", { template: { title: "Test" }, shareId: "s" }],
+  ["upload_item_attachment", { itemId: "i", filePath: "fixture.txt" }],
   ["move_item", { fromShareId: "s", toShareId: "t", itemId: "i" }],
   ["update_item", { shareId: "s", itemId: "i", fields: ["title=Test"] }],
   ["trash_item", { shareId: "s", itemId: "i" }],

@@ -76,6 +76,102 @@ describe("read-only handlers", () => {
     expect(JSON.stringify(result)).not.toContain("must-not-escape");
   });
 
+  it("projects and paginates latest item summaries without exposing folder metadata", async () => {
+    const payload = {
+      items: [
+        {
+          id: "synthetic-item-1",
+          share_id: "synthetic-share",
+          vault_id: "synthetic-vault",
+          state: "Active",
+          flags: [],
+          create_time: "2026-02-01T01:02:03",
+          modify_time: "2026-02-02T01:02:03",
+          last_use_time: "2026-02-03T04:05:06",
+          folder_id: "synthetic-folder",
+          title: "Entry Alpha",
+          item_type: "login",
+        },
+        {
+          id: "synthetic-item-2",
+          share_id: "synthetic-share",
+          vault_id: "synthetic-vault",
+          state: "Active",
+          flags: [],
+          create_time: "2026-02-01T01:02:03",
+          modify_time: "2026-02-02T01:02:03",
+          last_use_time: null,
+          title: "Entry Beta",
+          item_type: "note",
+        },
+      ],
+      folders: [
+        {
+          folder_id: "synthetic-folder",
+          folder_name: "Folder metadata only",
+          parent_id: null,
+        },
+      ],
+    };
+    const runner = makeRunner({ stdout: JSON.stringify(payload), stderr: "" });
+
+    const listed = await listItemsHandler(runner, {
+      shareId: "synthetic-share",
+      output: "json",
+      pageSize: 1,
+    });
+    expect(listed.structuredContent).toMatchObject({
+      total: 2,
+      returned: 1,
+      nextCursor: "1",
+    });
+    expect(listed.structuredContent.items).toEqual([
+      {
+        id: "synthetic-item-1",
+        share_id: "synthetic-share",
+        vault_id: "synthetic-vault",
+        type: "login",
+        title: "Entry Alpha",
+        display_title: "Entry Alpha",
+        state: "Active",
+        create_time: "2026-02-01T01:02:03",
+        modify_time: "2026-02-02T01:02:03",
+        uri: "pass://synthetic-share/synthetic-item-1",
+      },
+    ]);
+
+    const searched = await searchItemsHandler(runner, {
+      shareId: "synthetic-share",
+      query: "Entry",
+      field: "title",
+      match: "contains",
+      caseSensitive: false,
+      pageSize: 1,
+      cursor: "1",
+    });
+    expect(searched.structuredContent).toMatchObject({
+      total: 2,
+      returned: 1,
+      nextCursor: null,
+      items: [{ id: "synthetic-item-2", uri: "pass://synthetic-share/synthetic-item-2" }],
+    });
+    const folderSearch = await searchItemsHandler(runner, {
+      shareId: "synthetic-share",
+      query: "Folder metadata only",
+      field: "title",
+      match: "contains",
+      caseSensitive: false,
+    });
+    expect(folderSearch.structuredContent).toMatchObject({ total: 0, items: [] });
+    expect(JSON.stringify([listed, searched, folderSearch])).not.toMatch(
+      /folders|folder_id|last_use_time|flags|Folder metadata only/,
+    );
+    for (const [args] of runner.mock.calls) {
+      expect(args).toEqual(["item", "list", "--share-id", "synthetic-share", "--output", "json"]);
+      expect(args).not.toContain("--show-secrets");
+    }
+  });
+
   it.each([
     "not-json must-not-escape",
     '{"secret":"must-not-escape"}',

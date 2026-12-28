@@ -19,9 +19,9 @@ The integration provides:
 - typed tool inputs with `zod`
 - stdio transport for MCP clients
 
-### CLI compatibility baseline: 2.3.3
+### CLI compatibility baseline: 2.8.2
 
-The server targets CLI 2.3.3. Live vault compatibility and compatibility with later CLI releases have not been revalidated. See the [compatibility details](./docs/testing/PASS_CLI_2.3.3_COMPATIBILITY.md) for the scope of validation.
+The server targets CLI 2.8.2. Compatibility is checked against upstream source and local fixtures; live vault integration has not been validated.
 
 ## Available Tools
 
@@ -63,6 +63,8 @@ The server exposes the following MCP tool surface:
 | `untrash_item`                    | Restore an item from trash                       |
 | `update_item`                     | Update an item field set                         |
 | `delete_item`                     | Delete an item                                   |
+| `list_item_attachments`           | List attachment IDs, names, and sizes            |
+| `upload_item_attachment`          | Upload a file from the server host to an item    |
 | `download_item_attachment`        | Download an item attachment                      |
 | `list_item_members`               | List members of an item                          |
 | `update_item_member`              | Update an item member role                       |
@@ -75,13 +77,15 @@ The server exposes the following MCP tool surface:
 | `generate_totp`                   | Generate TOTP from secret/URI                    |
 | `score_password`                  | Score password strength                          |
 
-Coverage goal: provide comprehensive support for Proton Pass CLI workflows that fit MCP tool semantics. Intentionally excluded are CLI behaviors that are purely interactive or otherwise not a good fit for reliable MCP tool execution.
+See the [tool reference](./docs/TOOL_REFERENCE.md) for inputs, outputs, and resource contracts.
 
 The `search_items` operation is additional functionality that is not provided by the base CLI.
 
 Mutative tools require write gate opt-in (`ALLOW_WRITE=1`) and explicit per-call confirmation (`confirm: true`). This includes `download_item_attachment`, which can overwrite a local file, and `inject`/`run`. `delete_item` permanently deletes an item without requiring it to be trashed first.
 
-**Audit reasons:** `update_item`, `trash_item`, `untrash_item`, and `update_vault` require an explicit `agentReason` for every session type. CLI 2.3.3 can apply these mutations before validating an agent audit reason, so the server validates the reason before invoking the CLI. Other audited tools accept an optional `agentReason`; see [audit-reason policy](./docs/TOOL_SCHEMA_PLAN.md#current-cli-233-compatibility-policy).
+`update_item` supports text, hidden, and TOTP types for new custom fields. Existing fields retain their types. `list_item_attachments` returns metadata without downloading file contents; `upload_item_attachment` reads a file on the server host and requires the write gate and confirmation.
+
+**Audit reasons:** `update_item`, `trash_item`, `untrash_item`, and `update_vault` require an explicit `agentReason` for every session type. The server validates the reason before invoking the CLI. Other audited tools accept an optional `agentReason`.
 
 ## Available Resources
 
@@ -165,7 +169,7 @@ Example MCP server config using `npx` package execution:
 ## Authentication Model
 
 1. Authentication is user-managed outside MCP with `pass-cli login`.
-2. The `pass-cli` session may be established with normal account credentials or with a pre-provisioned personal access token (PAT).
+2. Use the default browser login flow or a pre-provisioned personal access token (PAT).
 3. On auth failure, tools return standardized `AUTH_*` errors and a retry instruction.
 4. The MCP server does not collect credentials, OTP codes, private keys, or PAT values.
 5. PAT-backed login does not change the boundary: login/logout remain outside MCP, and PAT provisioning is not currently exposed as an MCP tool surface.

@@ -12,7 +12,7 @@ export const injectInputSchema = z.object({
   outFile: z.string().min(1).max(4096).optional().describe("Optional output file path"),
   fileMode: z
     .string()
-    .regex(/^[0-7]{3,4}$/)
+    .regex(/^0?[0-7]{3}$/, "Expected an octal file mode from 000 through 0777")
     .optional()
     .describe("Unix file mode (e.g. 0600)"),
   force: z.boolean().optional().describe("Overwrite output file if it exists"),
@@ -41,7 +41,6 @@ export async function injectHandler(
   requireWriteGate(confirm);
   const args = ["inject", "--in-file", inFile];
   if (outFile) args.push("--out-file", outFile);
-  // pass-cli interprets a mode without a leading zero as decimal.
   if (fileMode) args.push("--file-mode", fileMode.startsWith("0") ? fileMode : `0${fileMode}`);
   if (force) args.push("--force");
   const { stdout, stderr } = await invokeWithAgentReason(passCli, args, agentReason);

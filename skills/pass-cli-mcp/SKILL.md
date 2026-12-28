@@ -25,9 +25,7 @@ Run this flow once when the skill is loaded for a new chat session:
    - Tell the user to run `pass-cli login` outside MCP.
    - Tell the user to confirm when login is complete.
    - Retry `check_status` once user confirms.
-4. If it returns a CLI version compatibility error:
-   - Tell the user the detected version and pinned requirement.
-   - Ask the user to update/downgrade `pass-cli` outside MCP before continuing.
+4. Treat the CLI version assessment as advisory. If it reports possible incompatibility or an unknown version, explain the detected version and compatibility baseline; do not treat a version mismatch alone as an authentication failure.
 
 Do not run `check_status` before every subsequent tool call in the same session.
 Only run it again if an `AUTH_*` error occurs and the user says they re-authenticated.

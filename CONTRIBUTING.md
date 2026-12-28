@@ -44,50 +44,21 @@ Use `npm run dev` to run from source, or `npm run build` to compile the server. 
 }
 ```
 
-## Runtime Configuration (Developer)
+## CLI Configuration
 
-Startup flags:
-
-- `--allow-version-drift`: treat semver mismatch/version-parse uncertainty as compatible for `check_status`
-
-Environment variables:
+Startup flags and version-override settings are documented in the [README](./README.md#startup-flags). For development:
 
 - `PASS_CLI_BIN`: override CLI binary path/name (default `pass-cli`) - useful for testing when you want to use a mock.
-- `PASS_CLI_ALLOW_VERSION_DRIFT`: equivalent env control for `--allow-version-drift` (`true|false`, `1|0`, `yes|no`, `on|off`)
 - `ALLOW_WRITE=1`: allow mutating tools, still requiring `confirm: true` per call. Attachment downloads are included because they write local files.
 - `PROTON_PASS_AGENT_REASON`: optional inherited CLI reason. Prefer each tool's `agentReason` for request-specific explanations. The four tools with a required `agentReason` input do not accept this environment variable as a substitute.
 
-Disposable test account workflow:
-
-- Use the repo wrapper as the canonical entrypoint for project-side Proton Pass CLI calls.
-- Shorthand aliases:
-  - `npm run pass -- ...` (preferred npm entrypoint)
-  - `scripts/pass ...` (shell wrapper)
-  - `scripts/pass-dev.sh ...` (direct wrapper)
-- Do not use bare `pass-cli` for normal project development/testing unless you are intentionally bypassing the repo safety conventions.
-- `scripts/pass-dev.sh` defaults to `PROTON_PASS_KEY_PROVIDER=fs` and avoids keyring/keychain access unless explicitly overridden.
-- Repo-local session isolation prevents accidental reuse of your default desktop/session state, but it does not by itself guarantee the correct account; use `scripts/pass-dev-preflight.sh` to assert the expected throwaway account before integration/destructive testing.
-- Account preflight and authentication commands are documented in the [maintainer guide](./docs/MAINTAINERS.md#throwaway-cli-auth-quick-commands).
-
-Precedence:
-
-1. `--allow-version-drift` (if explicitly set)
-2. `PASS_CLI_ALLOW_VERSION_DRIFT`
-3. default `false`
-
 ### Demo Shell
 
-With Docker running, use `npm run demo:shell` for an interactive shell with the repository mounted at `/workspace/project`. To run a single command, use `npm run demo:shell -- npm run check`. For recordings that need anonymized paths, run the tooling inside the container; changing the host shell prompt does not change paths emitted by host processes.
+With Docker running, use `npm run demo:shell` for an interactive shell with the repository mounted at `/workspace/project`. To run a single command, use `npm run demo:shell -- npm run check`.
 
 ## Validation / QA
 
-During rehabilitation, use static source inspection and fixtures only. Do not run the template drift/probe scripts or authenticated wrappers until a maintainer explicitly approves a live smoke check.
-
-Required full check:
-
-```bash
-npm run check
-```
+Local and CI checks use static source inspection and fixtures. A maintainer must explicitly approve live integration testing before authenticated wrappers or template drift/probe scripts are run.
 
 Optional targeted checks:
 
@@ -100,7 +71,7 @@ npm run check:release:package
 npm run mcp:inspect:smoke
 ```
 
-`check:package:smoke` packs the build, installs it with production dependencies into a temporary consumer, and exercises MCP initialization, all 47 tool registrations, the seven template resources, read output, per-call audit reasons, and write rejection. Both smoke scripts use an isolated Node fixture and cannot select the real CLI from ambient `PASS_CLI_BIN`.
+`check:package:smoke` packs the build, installs it with production dependencies into a temporary consumer, and verifies MCP initialization and the complete tool and resource inventory, and exercises selected reads, per-call audit reasons, and write rejection. Both smoke scripts use an isolated Node fixture and cannot select the real CLI from ambient `PASS_CLI_BIN`.
 
 ### Inspector 2
 
@@ -112,13 +83,31 @@ npm run mcp:inspect -- -e PASS_CLI_BIN=/absolute/path/to/approved-fixture
 
 Use `npm run mcp:inspect:smoke` for the fully isolated, noninteractive fixture check. If a live session is explicitly approved, forward its CLI binary/session configuration deliberately; never rely on a shell-only fixture override. The v2 CLI uses `mcp-inspector <server command> -- <Inspector options>`; the web mode uses `--web`.
 
-## Scope of Contributions
+### Live Integration Testing
 
-It is recommended to open an issue regarding any substantial change before beginning to work on a contribution. The current rehabilitation preserves the existing 47-tool surface, including gated writes. The elicitation-based authorization design in the tool schema plan remains a proposal; do not infer that it is implemented from the roadmap.
+Use an approved disposable account for live checks. Invoke the CLI through `npm run pass -- <args>` or `scripts/pass-dev.sh <args>`. The wrapper defaults to a repository-local session directory and the `fs` key provider, and rejects keyring access unless explicitly enabled. Session isolation does not verify the active account; run the account preflight before integration or destructive testing.
 
-Administrative maintainer workflows (release operations, upstream watch triage, metadata upkeep) are documented in [docs/MAINTAINERS.md](./docs/MAINTAINERS.md).
+Browser login and preflight:
+
+```bash
+scripts/pass-dev.sh login
+export PASS_DEV_EXPECTED_ACCOUNT='<throwaway-account-identifier>'
+scripts/pass-dev-preflight.sh
+```
+
+For approved CI sessions, set `PASS_DEV_EXPECTED_ACCOUNT` to the approved account identifier and inject `PROTON_PASS_PAT` and `PROTON_PASS_ENCRYPTION_KEY` from the CI secret store. Use the `env` key provider:
+
+```bash
+export PROTON_PASS_KEY_PROVIDER=env
+scripts/pass-dev.sh login --pat "$PROTON_PASS_PAT"
+scripts/pass-dev-preflight.sh "$PASS_DEV_EXPECTED_ACCOUNT"
+```
+
+Inspect the isolated session with `scripts/pass-dev.sh info`, and end it with `scripts/pass-dev.sh logout`.
 
 ## Commit and PR Policy
+
+For substantial changes, consider opening an issue first. Current tool contracts are documented in the [tool reference](./docs/TOOL_REFERENCE.md); release operations and upstream maintenance are in the [maintainer guide](./docs/MAINTAINERS.md).
 
 1. Use Conventional Commits for merge-bound work.
 2. Keep PR titles in Conventional Commit format (`feat: ...`, `fix: ...`, etc.).
@@ -128,6 +117,8 @@ Administrative maintainer workflows (release operations, upstream watch triage, 
 Changes that add or materially alter runtime behavior, schemas, tool contracts, CLI argument construction, or user-visible output should include automated tests. If automated tests are not practical for a change, the PR should explain why and describe the manual validation performed.
 
 ## Working Areas
+
+Use `snake_case` tool names in natural-language order, for example `list_vaults`.
 
 - Tool registration: `src/server/register-tools.ts`
 - Tool handlers: `src/tools/*`

@@ -27,6 +27,7 @@ export const EXPECTED_TOOL_NAMES = Object.freeze(
     "generate_totp",
     "inject",
     "list_invites",
+    "list_item_attachments",
     "list_item_members",
     "list_items",
     "list_shares",
@@ -50,6 +51,7 @@ export const EXPECTED_TOOL_NAMES = Object.freeze(
     "update_item_member",
     "update_vault",
     "update_vault_member",
+    "upload_item_attachment",
     "view_item",
     "view_session_info",
     "view_settings",
@@ -89,6 +91,22 @@ export const SMOKE_VIEW_SELECTOR_ARGS = Object.freeze([
   "password",
   "--output",
   "json",
+]);
+
+export const SMOKE_ATTACHMENT_LIST_ARGS = Object.freeze([
+  "item",
+  "attachment",
+  "list",
+  "--share-id",
+  "smoke-share",
+  "--item-id",
+  "smoke-item",
+  "--output",
+  "json",
+]);
+
+export const SMOKE_ATTACHMENTS = Object.freeze([
+  { id: "smoke-attachment", name: "Synthetic.txt", size: 0 },
 ]);
 
 export async function createMcpSmokeFixture(directory) {
@@ -160,6 +178,16 @@ export async function runFakePassCli() {
     ],
     [JSON.stringify(SMOKE_VIEW_URI_ARGS), SMOKE_RAW_FIELD_VALUE],
     [JSON.stringify(SMOKE_VIEW_SELECTOR_ARGS), SMOKE_RAW_FIELD_VALUE],
+    [
+      JSON.stringify(SMOKE_ATTACHMENT_LIST_ARGS),
+      JSON.stringify({
+        attachments: SMOKE_ATTACHMENTS.map((entry) => ({
+          ...entry,
+          unexpected: "must-not-escape",
+        })),
+        unexpected: "must-not-escape",
+      }),
+    ],
   ]);
   const response = responses.get(JSON.stringify(args));
   assert.notEqual(

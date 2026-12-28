@@ -43,6 +43,8 @@
     "item trash": "none",
     "item untrash": "none",
     "item attachment download": "path",
+    "item attachment list": "format",
+    "item attachment upload": "none",
     "item delete": "none"
   }
 }
