@@ -13,17 +13,12 @@ permissions:
 
 jobs:
   check:
-    name: ${{ matrix.check-name }}
+    name: Lint, Typecheck, Test (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Preserve the existing check name for branch protection.
-          - node: 24
-            check-name: Lint, Typecheck, Test
-          - node: 26
-            check-name: Lint, Typecheck, Test (Node 26)
+        node: [24, 26]
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@ccd8616d44fd3846e67624a50d5aad6d37bf2d25 # v2.22.1
