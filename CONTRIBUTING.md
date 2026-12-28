@@ -4,7 +4,7 @@ Thanks for contributing to `proton-pass-community-mcp`.
 
 ## Development Setup
 
-1. Use Node.js 24.22.1 or later within 24.x, or 26.12.1 or later within 26.x. These development minimums accommodate Inspector; the published server supports all 24.x and 26.x releases. The `.nvmrc` selects Node.js 24: run `nvm install` followed by `nvm use` to select a current patch release.
+1. Use Node.js 24.22.1 or later within 24.x, or 26.12.1 or later within 26.x. These development minimums accommodate Inspector; the published server supports all 24.x and 26.x releases. The `.nvmrc` pins the tested development baseline to Node.js 24.22.1: run `nvm install` followed by `nvm use` to install and select it.
 2. Install dependencies:
 
 ```bash
