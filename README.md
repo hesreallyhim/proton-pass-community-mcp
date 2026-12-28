@@ -63,6 +63,8 @@ The server exposes the following MCP tool surface:
 | `untrash_item`                    | Restore an item from trash                       |
 | `update_item`                     | Update an item field set                         |
 | `delete_item`                     | Delete an item                                   |
+| `list_item_attachments`           | List attachment IDs, names, and sizes            |
+| `upload_item_attachment`          | Upload a file from the server host to an item    |
 | `download_item_attachment`        | Download an item attachment                      |
 | `list_item_members`               | List members of an item                          |
 | `update_item_member`              | Update an item member role                       |
@@ -80,6 +82,8 @@ Coverage goal: provide comprehensive support for Proton Pass CLI workflows that 
 The `search_items` operation is additional functionality that is not provided by the base CLI.
 
 Mutative tools require write gate opt-in (`ALLOW_WRITE=1`) and explicit per-call confirmation (`confirm: true`). This includes `download_item_attachment`, which can overwrite a local file, and `inject`/`run`. `delete_item` permanently deletes an item without requiring it to be trashed first.
+
+`update_item` supports text, hidden, and TOTP types for new custom fields. Existing fields retain their types. `list_item_attachments` returns metadata without downloading file contents; `upload_item_attachment` reads a file on the server host and requires the write gate and confirmation.
 
 **Audit reasons:** `update_item`, `trash_item`, `untrash_item`, and `update_vault` require an explicit `agentReason` for every session type. The server validates the reason before invoking the CLI. Other audited tools accept an optional `agentReason`; see [audit-reason policy](./docs/TOOL_SCHEMA_PLAN.md#cli-compatibility-policy).
 

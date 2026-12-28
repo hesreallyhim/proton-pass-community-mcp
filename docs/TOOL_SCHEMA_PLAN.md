@@ -29,14 +29,14 @@ Primary optimization target: item discovery (`pass-cli item list`) should return
 
 ## CLI Compatibility Policy
 
-The compatibility baseline is CLI 2.8.2, covering 47 tools and seven static resources. Local fixtures verify the wrapper contracts against reviewed upstream source; they do not establish live vault compatibility.
+The compatibility baseline is CLI 2.8.2, covering 49 tools and seven static resources. Local fixtures verify the wrapper contracts against reviewed upstream source; they do not establish live vault compatibility.
 
 `agentReason` must contain non-whitespace text and at most 300 Unicode code points; its original text is preserved. It is passed in a copy of the child environment as `PROTON_PASS_AGENT_REASON`, never as a command argument, never generated automatically, and never assigned to global process state. It provides an audit explanation, not permission to access secrets or mutate data.
 
-| Requirement                                                        | Existing tools                                                                                                                                                                                                                                          |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Required for every session type, validated before invoking the CLI | `update_item`, `trash_item`, `untrash_item`, `update_vault`                                                                                                                                                                                             |
-| Optional input; agent sessions require it upstream                 | `view_item`, `generate_item_totp`, `create_login_item`, `create_login_item_from_template`, `create_note_item`, `create_credit_card_item`, `create_wifi_item`, `create_custom_item`, `create_identity_item`, `move_item`, `delete_item`, `inject`, `run` |
+| Requirement                                                        | Existing tools                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Required for every session type, validated before invoking the CLI | `update_item`, `trash_item`, `untrash_item`, `update_vault`                                                                                                                                                                                                                                                |
+| Optional input; agent sessions require it upstream                 | `view_item`, `generate_item_totp`, `create_login_item`, `create_login_item_from_template`, `create_note_item`, `create_credit_card_item`, `create_wifi_item`, `create_custom_item`, `create_identity_item`, `move_item`, `delete_item`, `list_item_attachments`, `upload_item_attachment`, `inject`, `run` |
 
 The server requires these four inputs for every session type and validates them before invoking the CLI. Upstream also validates reasons before these mutations. An inherited environment reason does not replace a required tool input. Optional omissions preserve the inherited CLI environment. Audit delivery and mutation are not atomic; callers must inspect state before retrying a failed mutation.
 
@@ -354,14 +354,16 @@ Notes:
 
 ### Item Write and Lifecycle
 
-| Tool           | Source                  | Status      | Input Summary                                                                                                                                      | Output Summary |
-| -------------- | ----------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| `update_item`  | `pass-cli item update`  | Implemented | required: `fields[]`, `agentReason`, `confirm`; selector: `shareId \| vaultName`; xor: `itemId \| itemTitle`                                       | Update status  |
-| `move_item`    | `pass-cli item move`    | Implemented | required: `confirm`; source selector: `fromShareId \| fromVaultName`; destination selector: `toShareId \| toVaultName`; xor: `itemId \| itemTitle` | Move status    |
-| `delete_item`  | `pass-cli item delete`  | Implemented | required: `shareId`, `itemId`, `confirm`                                                                                                           | Delete status  |
-| `share_item`   | `pass-cli item share`   | Implemented | required: `shareId`, `itemId`, `email`, `confirm`; optional: `role`                                                                                | Share status   |
-| `trash_item`   | `pass-cli item trash`   | Implemented | required: `confirm`, `agentReason`; selector: `shareId? \| vaultName?`; xor: `itemId \| itemTitle`                                                 | Trash status   |
-| `untrash_item` | `pass-cli item untrash` | Implemented | required: `confirm`, `agentReason`; selector: `shareId? \| vaultName?`; xor: `itemId \| itemTitle`                                                 | Restore status |
+| Tool           | Source                  | Status      | Input Summary                                                                                                                                                  | Output Summary |
+| -------------- | ----------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `update_item`  | `pass-cli item update`  | Implemented | required: `fields[]`, `agentReason`, `confirm`; optional: `fieldType` (`text`, `hidden`, `totp`); selector: `shareId \| vaultName`; xor: `itemId \| itemTitle` | Update status  |
+| `move_item`    | `pass-cli item move`    | Implemented | required: `confirm`; source selector: `fromShareId \| fromVaultName`; destination selector: `toShareId \| toVaultName`; xor: `itemId \| itemTitle`             | Move status    |
+| `delete_item`  | `pass-cli item delete`  | Implemented | required: `shareId`, `itemId`, `confirm`                                                                                                                       | Delete status  |
+| `share_item`   | `pass-cli item share`   | Implemented | required: `shareId`, `itemId`, `email`, `confirm`; optional: `role`                                                                                            | Share status   |
+| `trash_item`   | `pass-cli item trash`   | Implemented | required: `confirm`, `agentReason`; selector: `shareId? \| vaultName?`; xor: `itemId \| itemTitle`                                                             | Trash status   |
+| `untrash_item` | `pass-cli item untrash` | Implemented | required: `confirm`, `agentReason`; selector: `shareId? \| vaultName?`; xor: `itemId \| itemTitle`                                                             | Restore status |
+
+`update_item.fieldType` selects the type of newly created custom fields and defaults to `text`; existing fields retain their types.
 
 ### Item Creation
 
@@ -389,13 +391,19 @@ Optional `agentReason` applies to all seven creation tools. WiFi uses `--from-te
 
 ### Item Alias, Attachment, and Members
 
-| Tool                       | Source                              | Status      | Input Summary                                                | Output Summary       |
-| -------------------------- | ----------------------------------- | ----------- | ------------------------------------------------------------ | -------------------- |
-| `create_item_alias`        | `pass-cli item alias create`        | Implemented | `shareId \| vaultName`, `prefix`, `output?`, `confirm`       | Alias item           |
-| `download_item_attachment` | `pass-cli item attachment download` | Implemented | `shareId`, `itemId`, `attachmentId`, `outputPath`, `confirm` | Download status/path |
-| `list_item_members`        | `pass-cli item member list`         | Implemented | `shareId`, `itemId`, `output?`                               | Member list          |
-| `update_item_member`       | `pass-cli item member update`       | Implemented | `shareId`, `memberShareId`, `role`, `confirm`                | Update status        |
-| `remove_item_member`       | `pass-cli item member remove`       | Implemented | `shareId`, `memberShareId`, `confirm`                        | Remove status        |
+| Tool                       | Source                              | Status      | Input Summary                                                                                             | Output Summary       |
+| -------------------------- | ----------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------- | -------------------- |
+| `create_item_alias`        | `pass-cli item alias create`        | Implemented | `shareId \| vaultName`, `prefix`, `output?`, `confirm`                                                    | Alias item           |
+| `list_item_attachments`    | `pass-cli item attachment list`     | Implemented | optional scope: `shareId \| vaultName`; required selector: `itemId \| itemTitle`; optional: `agentReason` | Attachment metadata  |
+| `upload_item_attachment`   | `pass-cli item attachment upload`   | Implemented | same selectors; required: `filePath`, `confirm`; optional: `name`, `concurrency`, `agentReason`           | Upload status        |
+| `download_item_attachment` | `pass-cli item attachment download` | Implemented | `shareId`, `itemId`, `attachmentId`, `outputPath`, `confirm`                                              | Download status/path |
+| `list_item_members`        | `pass-cli item member list`         | Implemented | `shareId`, `itemId`, `output?`                                                                            | Member list          |
+| `update_item_member`       | `pass-cli item member update`       | Implemented | `shareId`, `memberShareId`, `role`, `confirm`                                                             | Update status        |
+| `remove_item_member`       | `pass-cli item member remove`       | Implemented | `shareId`, `memberShareId`, `confirm`                                                                     | Remove status        |
+
+`list_item_attachments` and `upload_item_attachment` accept at most one scope selector (`shareId` or `vaultName`), using the default vault when omitted, and require exactly one item selector (`itemId` or `itemTitle`). Both accept optional `agentReason`. Listing returns `{attachments: [{id, name, size}]}` in `structuredContent` and serialized text, without file contents.
+
+Uploading reads `filePath` on the server host and requires `ALLOW_WRITE=1` and `confirm: true`. Optional `name` defaults to the file name; optional `concurrency` is an integer from 1 through 4,294,967,295 and defaults to 4 upstream. The result is a text status.
 
 ### Share, Invite, Password, TOTP, User, Settings, SSH Agent
 
