@@ -107,12 +107,12 @@ These resources provide examples for six CLI template types. They are not author
 
 ## Item Discovery Contract
 
-`list_items` and `search_items` project CLI JSON into item references, omitting nested item contents and secrets. Unknown JSON envelopes and invalid JSON fail without returning the raw payload. The legacy `list_items.output: "human"` hint also returns JSON references and cannot bypass this projection; it does not accept pagination parameters. Explicit `view_item` field reads preserve the field's text rather than parsing JSON-looking secrets.
+`list_items` and `search_items` project CLI JSON into item references, omitting nested item contents and secrets. Unknown JSON envelopes and invalid JSON fail without returning the raw payload. Explicit `view_item` field reads preserve the field's text rather than parsing JSON-looking secrets.
 
 `list_items` and `search_items` both support MCP pagination:
 
 - Input fields:
-  - `pageSize` (optional, `1..250`, default `100` for JSON output)
+  - `pageSize` (optional, `1..250`, default `100`)
   - `cursor` (optional non-negative integer string offset, for example `"100"`)
 - Behavior:
   - Response includes `items`, `pageSize`, `cursor`, `returned`, `total`, and `nextCursor`.

@@ -7,6 +7,7 @@ This document describes the implemented MCP surface. Input schemas are published
 - Item discovery returns metadata references; use `view_item` for item contents or a selected field.
 - CLI invocation failures return fixed messages without command arguments, raw stdout/stderr, or local paths.
 - Selected read tools return `structuredContent` alongside the same JSON serialized in `content`. Other tools return formatted JSON or plain text in `content`.
+- `list_items`, `score_password`, and `generate_totp` use JSON output without an output-format selector.
 - Authentication, PAT administration, CLI installation and updates, and SSH-agent lifecycle are managed outside this MCP server.
 
 ## CLI Compatibility Policy
@@ -114,7 +115,6 @@ Input:
 1. Exactly one selector: `vaultName` or `shareId`.
 2. Filters: `filterType`, `filterState`, `sortBy`.
 3. Pagination: `pageSize`, `cursor`.
-4. Optional legacy `output` hint, default `json`; `human` still produces JSON references and rejects `pageSize`/`cursor`.
 
 Output:
 
@@ -296,8 +296,8 @@ Uploading reads `filePath` on the server host and requires `ALLOW_WRITE=1` and `
 | `reject_invite`            | `pass-cli invite reject`                | `inviteToken`, `confirm`                          | Reject status           |
 | `generate_random_password` | `pass-cli password generate random`     | `length?`, `numbers?`, `uppercase?`, `symbols?`   | Password result         |
 | `generate_passphrase`      | `pass-cli password generate passphrase` | `count?`, `separator?`, `capitalize?`, `numbers?` | Passphrase result       |
-| `score_password`           | `pass-cli password score`               | `password`, `output?`                             | Strength report         |
-| `generate_totp`            | `pass-cli totp generate`                | `secretOrUri`, `output?`                          | TOTP value              |
+| `score_password`           | `pass-cli password score`               | `password`                                        | Strength report         |
+| `generate_totp`            | `pass-cli totp generate`                | `secretOrUri`                                     | TOTP value              |
 | `view_settings`            | `pass-cli settings view`                | none                                              | Settings object         |
 | `set_default_vault`        | `pass-cli settings set default-vault`   | `vaultName \| shareId`, `confirm`                 | Set status              |
 | `unset_default_vault`      | `pass-cli settings unset default-vault` | `confirm`                                         | Unset status            |

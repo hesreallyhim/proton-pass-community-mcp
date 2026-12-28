@@ -52,6 +52,54 @@ describe("server setup", () => {
     }
   });
 
+  it("publishes JSON-only tool inputs and rejects removed format selectors", async () => {
+    const runner = makeRunner(async (args) => ({
+      stdout: args[0] === "item" ? "[]" : "{}",
+      stderr: "",
+    }));
+    const server = createServer({ runPassCli: runner });
+    const client = new Client({ name: "json-only-input-test", version: "1.0.0" });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    try {
+      await server.connect(serverTransport);
+      await client.connect(clientTransport);
+      const listed = await client.listTools();
+      for (const [name, args, expected] of [
+        [
+          "list_items",
+          { shareId: "s1", pageSize: 10, cursor: "0" },
+          ["item", "list", "--share-id", "s1", "--output", "json"],
+        ],
+        [
+          "score_password",
+          { password: "synthetic-password" },
+          ["password", "score", "--output", "json", "--", "synthetic-password"],
+        ],
+        [
+          "generate_totp",
+          { secretOrUri: "synthetic-secret" },
+          ["totp", "generate", "--output", "json", "--", "synthetic-secret"],
+        ],
+      ] as const) {
+        const tool = listed.tools.find((entry) => entry.name === name);
+        expect(tool?.inputSchema.properties).not.toHaveProperty("output");
+        expect(tool?.inputSchema.additionalProperties).toBe(false);
+        runner.mockClear();
+        expect((await client.callTool({ name, arguments: args })).isError).not.toBe(true);
+        expect(runner).toHaveBeenCalledExactlyOnceWith(expected);
+        for (const output of ["json", "human"]) {
+          runner.mockClear();
+          const result = await client.callTool({ name, arguments: { ...args, output } });
+          expect(result.isError).toBe(true);
+          expect(runner).not.toHaveBeenCalled();
+        }
+      }
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
   it("publishes extra-field schemas and rejects incompatible inputs before dispatch", async () => {
     process.env.ALLOW_WRITE = "1";
     const runner = makeRunner({ stdout: "created", stderr: "" });
@@ -185,10 +233,9 @@ describe("server setup", () => {
     await tools.unset_default_vault.handler({ confirm: true });
     await tools.generate_random_password.handler({ length: 16, uppercase: true });
     await tools.generate_passphrase.handler({ count: 5, separator: "hyphens" });
-    await tools.score_password.handler({ password: "MySecureP@ssw0rd", output: "json" });
+    await tools.score_password.handler({ password: "MySecureP@ssw0rd" });
     await tools.generate_totp.handler({
       secretOrUri: "otpauth://totp/Example?secret=JBSWY3DPEHPK3PXP",
-      output: "json",
     });
     await tools.list_vaults.handler({ output: "json" });
     await tools.list_vault_members.handler({ shareId: "s1" });
@@ -226,7 +273,7 @@ describe("server setup", () => {
     await tools.list_invites.handler({});
     await tools.accept_invite.handler({ inviteToken: "tok-accept", confirm: true });
     await tools.reject_invite.handler({ inviteToken: "tok-reject", confirm: true });
-    await tools.list_items.handler({ shareId: "s1", output: "json" });
+    await tools.list_items.handler({ shareId: "s1" });
     await tools.search_items.handler({
       query: "GitHub",
       field: "title",

@@ -130,7 +130,7 @@ describe("fuzz: item handlers", () => {
           const tools = getRegisteredTools(
             makeRunner({ stdout: JSON.stringify({ [key]: items }), stderr: "" }),
           );
-          await expect(tools.list_items.handler({ shareId: "s1", output: "json" })).rejects.toThrow(
+          await expect(tools.list_items.handler({ shareId: "s1" })).rejects.toThrow(
             "Unexpected pass-cli item list shape",
           );
           await expect(
@@ -158,7 +158,6 @@ describe("fuzz: item handlers", () => {
 
         const result = (await tools.list_items.handler({
           shareId: "share-scope",
-          output: "json",
           cursor: String(pagination.cursor),
           pageSize: pagination.pageSize,
         })) as {
@@ -235,7 +234,6 @@ describe("fuzz: item handlers", () => {
           const baselineTools = getRegisteredTools(listRunner);
           const baseline = (await baselineTools.list_items.handler({
             shareId: "share-scope",
-            output: "json",
           })) as {
             structuredContent: {
               items: Array<{ id: string; title: string | null }>;

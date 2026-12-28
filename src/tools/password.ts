@@ -28,9 +28,8 @@ export const generatePassphraseInputSchema = z.object({
   numbers: z.boolean().optional().describe("Include numbers"),
 });
 
-export const scorePasswordInputSchema = z.object({
+export const scorePasswordInputSchema = z.strictObject({
   password: z.string().min(1).max(4096).describe("Password to score"),
-  output: z.enum(["json", "human"]).default("json").describe("Output format"),
 });
 
 export type GenerateRandomPasswordInput = z.infer<typeof generateRandomPasswordInputSchema>;
@@ -67,8 +66,8 @@ export async function generatePassphraseHandler(
 
 export async function scorePasswordHandler(
   passCli: PassCliRunner,
-  { password, output }: ScorePasswordInput,
+  { password }: ScorePasswordInput,
 ) {
-  const { stdout } = await passCli(["password", "score", "--output", output, "--", password]);
+  const { stdout } = await passCli(["password", "score", "--output", "json", "--", password]);
   return asTextContent(asJsonTextOrRaw(stdout));
 }
