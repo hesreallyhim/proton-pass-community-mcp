@@ -94,7 +94,7 @@ describe("session diagnostics", () => {
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toMatchObject({ status, error: { code } });
     expect(result.structuredContent.error?.user_action).toContain(
-      code === "AUTH_LOCKED" ? "pass-cli session unlock" : "pass-cli login",
+      code === "AUTH_LOCKED" ? '"pass-cli session unlock"' : '"pass-cli login"',
     );
     expect(JSON.stringify(result)).not.toContain("must-not-escape");
     expectMirrored(result);

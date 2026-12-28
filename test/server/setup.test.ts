@@ -458,8 +458,64 @@ describe("server setup", () => {
       status: "unauthenticated",
       error: { code: "AUTH_REQUIRED" },
     });
-    expect(result.content?.[0]?.text).toContain("Run pass-cli login");
+    expect(result.structuredContent.error.user_action).toContain('Run "pass-cli login"');
   });
+
+  it.each([
+    ["AUTH_REQUIRED", "Proton Pass authentication is required.", "pass-cli login"],
+    ["AUTH_EXPIRED", "Proton Pass session expired.", "pass-cli login"],
+    ["AUTH_LOCKED", "Proton Pass session is locked.", "pass-cli session unlock"],
+  ] as const)(
+    "separates %s facts from user recovery guidance without retry advice",
+    async (code, description, command) => {
+      process.env.ALLOW_WRITE = "1";
+      const runner = makeRunner(async () => {
+        throw new PassCliAuthError(code);
+      });
+      const server = createServer({ runPassCli: runner });
+      const client = new Client({ name: "auth-message-contract-test", version: "1.0.0" });
+      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+      const action = `Run "${command}" outside the MCP server using the same session configuration as the server.`;
+      try {
+        await server.connect(serverTransport);
+        await client.connect(clientTransport);
+        const mutation = await client.callTool({
+          name: "update_item",
+          arguments: {
+            shareId: "s1",
+            itemId: "i1",
+            fields: ["title=synthetic"],
+            agentReason: "Update a synthetic test item",
+            confirm: true,
+          },
+        });
+        expect(mutation.isError).toBe(true);
+        expect(mutation.content).toEqual([
+          {
+            type: "text",
+            text: `[${code}] ${description} Authentication is managed outside the MCP server.`,
+          },
+        ]);
+        expect(mutation.structuredContent).toEqual({
+          error_code: code,
+          user_action: action,
+          auth_managed_by_user: true,
+        });
+        const diagnostic = await client.callTool({ name: "check_session", arguments: {} });
+        expect(diagnostic.isError).toBe(true);
+        expect(diagnostic.structuredContent).toMatchObject({
+          error: { code, message: description, user_action: action },
+        });
+        expect(JSON.stringify([mutation, diagnostic])).not.toMatch(
+          /retry|credentials|to the model/,
+        );
+        expect(runner).toHaveBeenCalledTimes(2);
+      } finally {
+        await client.close();
+        await server.close();
+      }
+    },
+  );
 
   it("startServer uses provided server, transport, and callback", async () => {
     const connect = vi.fn().mockResolvedValue(undefined);

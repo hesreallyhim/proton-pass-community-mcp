@@ -168,11 +168,11 @@ Example MCP server config using `npx` package execution:
 
 ## Authentication Model
 
-1. Authentication is user-managed outside MCP with `pass-cli login`.
+1. Authentication is user-managed outside the MCP server with `pass-cli login`.
 2. Use the default browser login flow or a pre-provisioned personal access token (PAT).
-3. On auth failure, tools return standardized `AUTH_*` errors and a retry instruction.
-4. The MCP server does not collect credentials, OTP codes, private keys, or PAT values.
-5. PAT-backed login does not change the boundary: login/logout remain outside MCP, and PAT provisioning is not currently exposed as an MCP tool surface.
+3. On auth failure, tools return standardized `AUTH_*` errors and guidance for restoring authentication.
+4. The MCP server does not expose login/logout tools or request Proton authentication credentials.
+5. PAT-backed login does not change the boundary: login/logout remain outside the MCP server, and PAT provisioning is not currently exposed as an MCP tool surface.
 6. Use `check_session` once as a session preflight (not per tool call); rely on `AUTH_*` fallback errors if the session later expires.
 7. `check_cli_version` compares your local CLI version against the compatibility baseline and reports a version assessment for LLMs:
    - `equal`: exact semver match
@@ -180,7 +180,7 @@ Example MCP server config using `npx` package execution:
    - `possibly_incompatible`: semver indicates potential incompatibility
 8. Version mismatches are advisory. CLI execution and version-parsing failures are errors even when version drift is allowed.
 9. There is no MCP-specific API token auth layer in this server. Authentication methods are those supported by `pass-cli` in the server process environment.
-10. Agent provisioning and agent-token login also remain outside MCP. `agentReason` is an audit explanation, not a credential or authorization grant. It is forwarded only to that invocation as `PROTON_PASS_AGENT_REASON`; the server does not invent reasons or mutate its process environment. Non-agent sessions can omit it except on the four mutation tools listed above. Permission/capability denials remain errors rather than instructions to reauthenticate.
+10. Agent provisioning and agent-token login also remain outside the MCP server. `agentReason` is an audit explanation, not a credential or authorization grant. It is forwarded only to that invocation as `PROTON_PASS_AGENT_REASON`; the server does not invent reasons or mutate its process environment. Non-agent sessions can omit it except on the four mutation tools listed above. Permission/capability denials remain errors rather than instructions to reauthenticate.
 11. A valid reason does not make mutation and audit delivery atomic. Never automatically retry a failed mutation: inspect its state first. `check_session` uses `info`; successful preflight does not guarantee every capability or remote operation.
 
 ## Startup Flags

@@ -563,7 +563,8 @@ describe("helpers", () => {
     const error = await createRunPassCli(execImpl)(["info"]).catch((error: unknown) => error);
 
     expect(error).toBeInstanceOf(PassCliAuthError);
-    expect(error).toMatchObject({ code: "AUTH_REQUIRED", retryable: true });
+    expect(error).toMatchObject({ code: "AUTH_REQUIRED" });
+    expect(error).not.toHaveProperty("retryable");
   });
 
   it("keeps sensitive-content policy denials separate from authentication failures", async () => {
@@ -606,7 +607,9 @@ describe("helpers", () => {
     } catch (error) {
       expect(error).toBeInstanceOf(PassCliAuthError);
       expect((error as Error).message).toContain("[AUTH_REQUIRED]");
-      expect((error as Error).message).toContain("Do not provide credentials");
+      expect((error as Error).message).toBe(
+        "[AUTH_REQUIRED] Proton Pass authentication is required. Authentication is managed outside the MCP server.",
+      );
     }
   });
 

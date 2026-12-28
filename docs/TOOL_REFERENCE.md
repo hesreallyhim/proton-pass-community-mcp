@@ -302,4 +302,4 @@ Uploading reads `filePath` on the server host and requires `ALLOW_WRITE=1` and `
 | `set_default_vault`        | `pass-cli settings set default-vault`   | `vaultName \| shareId`, `confirm`                 | Set status              |
 | `unset_default_vault`      | `pass-cli settings unset default-vault` | `confirm`                                         | Unset status            |
 
-The CLI default-format setting is managed outside MCP. The runner selects JSON for commands that support machine-readable output.
+The CLI default-format setting is managed outside the MCP server. The runner selects JSON for commands that support machine-readable output.

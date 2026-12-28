@@ -22,10 +22,10 @@ Run this flow once when the skill is loaded for a new chat session:
 1. Call `check_session`.
 2. If it succeeds, proceed with requested tools.
 3. If it returns `AUTH_REQUIRED` or `AUTH_EXPIRED`:
-   - Tell the user to run `pass-cli login` outside MCP.
+   - Tell the user to run `pass-cli login` outside the MCP server.
    - Tell the user to confirm when login is complete.
    - Retry `check_session` once user confirms.
-4. If it returns `AUTH_LOCKED`, ask the user to run `pass-cli session unlock` outside MCP using the same session configuration.
+4. If it returns `AUTH_LOCKED`, ask the user to run `pass-cli session unlock` outside the MCP server using the same session configuration.
 5. Use `check_cli_version` when compatibility diagnostics are needed. Version mismatches are advisory; execution and parsing failures remain errors.
 
 Do not run `check_session` before every subsequent tool call in the same session.

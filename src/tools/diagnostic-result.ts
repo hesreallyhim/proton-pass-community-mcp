@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { PassCliAuthError } from "../pass-cli/errors.js";
+import { authErrorInfo, PassCliAuthError } from "../pass-cli/errors.js";
 import { PassCliOperationalError, operationalErrorInfo } from "../pass-cli/operational-errors.js";
 import { diagnosticErrorSchema } from "./diagnostic-schemas.js";
 
@@ -14,22 +14,7 @@ export function diagnosticResult<T extends z.ZodObject>(schema: T, value: z.inpu
 }
 
 export function diagnosticError(error: unknown): z.infer<typeof diagnosticErrorSchema> {
-  if (error instanceof PassCliAuthError) {
-    if (error.code === "AUTH_LOCKED") {
-      return {
-        code: error.code,
-        message: "Proton Pass CLI session is locked.",
-        user_action:
-          "Run pass-cli session unlock outside MCP using the same session configuration as this server.",
-      };
-    }
-    return {
-      code: error.code,
-      message: "An active Proton Pass CLI session is required.",
-      user_action:
-        "Run pass-cli login outside MCP using the same session configuration as this server.",
-    };
-  }
+  if (error instanceof PassCliAuthError) return authErrorInfo(error.code);
   if (error instanceof PassCliOperationalError) return operationalErrorInfo(error.code);
   if (error instanceof SyntaxError || error instanceof z.ZodError) {
     return {

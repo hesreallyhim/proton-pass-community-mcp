@@ -121,7 +121,7 @@ export function createItemToolDefinitions(passCli: PassCliRunner): ToolDefinitio
     ),
     inputTool(
       "update_item",
-      "Update an item using selectors and field assignments. fieldType controls newly created custom fields; existing fields keep their types. For requests creating fields of different types, group assignments by type and make separate calls using the same stable shareId/itemId. Coordinate those calls and summarize the combined outcome for the user. If a call fails, inspect the item before retrying or continuing; a failed call may already have applied its changes.",
+      "Update an item using selectors and field assignments. fieldType controls newly created custom fields; existing fields keep their types. For requests creating fields of different types, group assignments by type and make separate calls using the same stable shareId/itemId. If a call fails, inspect the item before retrying or continuing; a failed call may already have applied its changes.",
       updateItemInputSchema,
       (input) => updateItemHandler(passCli, input),
     ),

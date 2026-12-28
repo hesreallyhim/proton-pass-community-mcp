@@ -19,24 +19,25 @@ const FAILURE_INFO = {
   },
   CLI_NOT_EXECUTABLE: {
     message: "The Proton Pass CLI executable could not be started.",
-    user_action: "Check the CLI executable configuration and permissions outside MCP.",
+    user_action: "Check the CLI executable configuration and permissions outside the MCP server.",
   },
   SESSION_STORAGE_ERROR: {
     message: "Unable to access or load local Proton Pass session storage.",
     user_action:
-      "Check local session storage, its permissions, and the configured key provider outside MCP.",
+      "Check local session storage, its permissions, and the configured key provider outside the MCP server.",
   },
   KEY_PROVIDER_ERROR: {
     message: "The Proton Pass key provider is unavailable or incorrectly configured.",
-    user_action: "Check the configured key provider and its availability outside MCP.",
+    user_action: "Check the configured key provider and its availability outside the MCP server.",
   },
   NETWORK_ERROR: {
     message: "Unable to connect to the Proton Pass service.",
-    user_action: "Check network connectivity and retry.",
+    user_action: "Check network connectivity to the Proton Pass service.",
   },
   PERMISSION_DENIED: {
     message: "The current Proton Pass account or token lacks permission for this operation.",
-    user_action: "Check the permissions granted to the current account or token outside MCP.",
+    user_action:
+      "Check the permissions granted to the current account or token outside the MCP server.",
   },
   CLI_ERROR: { message: "The Proton Pass CLI operation failed." },
 } satisfies Record<OperationalErrorCode, { message: string; user_action?: string }>;

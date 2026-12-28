@@ -30,22 +30,26 @@ const AUTH_REQUIRED_PHRASES = [
 
 const AUTH_EXPIRED_PHRASES = ["session expired", "expired session"];
 
+export function authErrorInfo(code: PassCliAuthErrorCode) {
+  const { command, description } = AUTH_ERROR_INFO[code];
+  return {
+    code,
+    message: description,
+    user_action: `Run "${command}" outside the MCP server using the same session configuration as the server.`,
+  };
+}
+
 export class PassCliAuthError extends Error {
   readonly name = "PassCliAuthError";
-  readonly retryable = true;
   readonly userAction: string;
 
   constructor(
     readonly code: PassCliAuthErrorCode,
     readonly details?: string,
   ) {
-    const { command, description } = AUTH_ERROR_INFO[code];
-    super(
-      `[${code}] ${description} Authentication is user-managed outside MCP. ` +
-        "Do not provide credentials, OTP codes, or keys to the model. " +
-        `Run "${command}" in your terminal and retry.`,
-    );
-    this.userAction = `Run "${command}" outside MCP, then retry this tool.`;
+    const info = authErrorInfo(code);
+    super(`[${code}] ${info.message} Authentication is managed outside the MCP server.`);
+    this.userAction = info.user_action;
   }
 }
 
@@ -81,7 +85,6 @@ function asAuthErrorToolResult(error: PassCliAuthError) {
     content: [{ type: "text" as const, text: error.message }],
     structuredContent: {
       error_code: error.code,
-      retryable: error.retryable,
       user_action: error.userAction,
       auth_managed_by_user: true,
     },
