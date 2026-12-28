@@ -2,6 +2,21 @@ import { cliErrorFrames } from "./error-frames.js";
 
 export type PassCliAuthErrorCode = "AUTH_REQUIRED" | "AUTH_EXPIRED" | "AUTH_LOCKED";
 
+const AUTH_ERROR_INFO = {
+  AUTH_REQUIRED: {
+    command: "pass-cli login",
+    description: "Proton Pass authentication is required.",
+  },
+  AUTH_EXPIRED: {
+    command: "pass-cli login",
+    description: "Proton Pass session expired.",
+  },
+  AUTH_LOCKED: {
+    command: "pass-cli session unlock",
+    description: "Proton Pass session is locked.",
+  },
+} satisfies Record<PassCliAuthErrorCode, { command: string; description: string }>;
+
 const AUTH_REQUIRED_PHRASES = [
   "not logged in",
   "no active session",
@@ -24,13 +39,7 @@ export class PassCliAuthError extends Error {
     readonly code: PassCliAuthErrorCode,
     readonly details?: string,
   ) {
-    const command = code === "AUTH_LOCKED" ? "pass-cli session unlock" : "pass-cli login";
-    const description =
-      code === "AUTH_EXPIRED"
-        ? "Proton Pass session expired."
-        : code === "AUTH_LOCKED"
-          ? "Proton Pass session is locked."
-          : "Proton Pass authentication is required.";
+    const { command, description } = AUTH_ERROR_INFO[code];
     super(
       `[${code}] ${description} Authentication is user-managed outside MCP. ` +
         "Do not provide credentials, OTP codes, or keys to the model. " +
