@@ -97,7 +97,7 @@ Do not use bare `pass-cli` for normal project work if you want the repo-local se
 Local throwaway login + guardrail preflight:
 
 ```bash
-scripts/pass-dev.sh login --interactive <throwaway-account-identifier>
+scripts/pass-dev.sh login
 export PASS_DEV_EXPECTED_ACCOUNT=<throwaway-account-identifier>
 scripts/pass-dev-preflight.sh
 ```
@@ -111,12 +111,12 @@ scripts/pass-dev.sh info
 scripts/pass-dev.sh user info --output json
 ```
 
-CI-style auth pattern (`env` key provider):
+CI-style PAT auth pattern (`env` key provider; inject `PROTON_PASS_PAT` from the CI secret store):
 
 ```bash
 export PROTON_PASS_KEY_PROVIDER=env
 export PROTON_PASS_ENCRYPTION_KEY=<ci-secret-value>
-scripts/pass-dev.sh login --interactive <throwaway-account-identifier>
+scripts/pass-dev.sh login --pat "$PROTON_PASS_PAT"
 scripts/pass-dev-preflight.sh <throwaway-account-identifier>
 ```
 

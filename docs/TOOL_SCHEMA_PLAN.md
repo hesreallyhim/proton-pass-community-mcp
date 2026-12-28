@@ -27,9 +27,9 @@ Primary optimization target: item discovery (`pass-cli item list`) should return
 9. CLI binary lifecycle commands (for example `pass-cli update` / track switching) remain out-of-band and are not exposed as MCP tools.
 10. Host SSH agent integration/lifecycle commands (`pass-cli ssh-agent *`) remain out-of-band and are not exposed as MCP tools.
 
-## Current CLI 2.3.3 Compatibility Policy
+## CLI Compatibility Policy
 
-This rehabilitation retains the existing 47 tools and seven static resources. [The per-tool source audit](./testing/PASS_CLI_2.3.3_COMPATIBILITY.md) records immutable upstream references, fixes, and fixture coverage. All new verification is static or fixture-based; it does not establish live vault conformance.
+The compatibility baseline is CLI 2.8.2, covering 47 tools and seven static resources. Local fixtures verify the wrapper contracts against reviewed upstream source; they do not establish live vault compatibility.
 
 `agentReason` must contain non-whitespace text and at most 300 Unicode code points; its original text is preserved. It is passed in a copy of the child environment as `PROTON_PASS_AGENT_REASON`, never as a command argument, never generated automatically, and never assigned to global process state. It provides an audit explanation, not permission to access secrets or mutate data.
 
@@ -38,11 +38,11 @@ This rehabilitation retains the existing 47 tools and seven static resources. [T
 | Required for every session type, validated before invoking the CLI | `update_item`, `trash_item`, `untrash_item`, `update_vault`                                                                                                                                                                                             |
 | Optional input; agent sessions require it upstream                 | `view_item`, `generate_item_totp`, `create_login_item`, `create_login_item_from_template`, `create_note_item`, `create_credit_card_item`, `create_wifi_item`, `create_custom_item`, `create_identity_item`, `move_item`, `delete_item`, `inject`, `run` |
 
-The four required inputs are an intentional compatibility change: upstream can mutate before it validates an agent reason. There is no reliable session-type field in `info` on which to base a security decision, so the server requires these inputs universally. An inherited environment reason does not replace a required tool input. Optional omissions preserve the inherited CLI environment for existing ordinary sessions. Even a valid reason cannot make audit delivery and mutation atomic; callers must inspect state before retrying a failed mutation.
+The server requires these four inputs for every session type and validates them before invoking the CLI. Upstream also validates reasons before these mutations. An inherited environment reason does not replace a required tool input. Optional omissions preserve the inherited CLI environment. Audit delivery and mutation are not atomic; callers must inspect state before retrying a failed mutation.
 
-`download_item_attachment` now requires both `ALLOW_WRITE=1` and `confirm: true`, because it can overwrite local files. The same existing gates remain on all mutations, `inject`, and `run`. `delete_item` permanently deletes without requiring prior trash. Login, PAT/agent provisioning, and agent-token login remain out of band; no new token or agent-management tools are introduced. Capability denials do not become re-login instructions merely because their error text says `Forbidden`.
+`download_item_attachment` requires both `ALLOW_WRITE=1` and `confirm: true`, because it can overwrite local files. The same existing gates remain on all mutations, `inject`, and `run`. `delete_item` permanently deletes without requiring prior trash. Login, PAT/agent provisioning, and agent-token login remain out of band. Capability denials do not become re-login instructions merely because their error text says `Forbidden`.
 
-`check_status` uses `info` and `--version`, with 2.3.3 as its advisory baseline. It checks session/account availability, not every upstream capability or network route. The old `test` subcommand is no longer called.
+`check_status` uses `info` and `--version`, with 2.8.2 as its advisory baseline. It checks session/account availability, not every upstream capability or network route.
 
 ## Write Authorization and Confirmation Policy (Proposal)
 
@@ -171,7 +171,7 @@ Cursor is an offset string (`"0"`, `"100"`, ...).
 
 Notes:
 
-1. In CLI 2.3.3's invitation list, the field named `token` serializes an invitation ID, not an authentication bearer token. It is projected to `InviteRef.id` so callers can select it for `accept_invite` or `reject_invite`; those existing tools keep the input name `inviteToken` and pass it as a positional ID after `--`.
+1. In the CLI invitation list, the field named `token` serializes an invitation ID, not an authentication bearer token. It is projected to `InviteRef.id` so callers can select it for `accept_invite` or `reject_invite`; those existing tools keep the input name `inviteToken` and pass it as a positional ID after `--`.
 2. Exclude bearer credentials and raw invitation internals; include only metadata needed for triage and follow-up selection.
 
 ### `VaultMemberRef` (canonical vault-member list object)
@@ -365,29 +365,27 @@ Notes:
 
 ### Item Creation
 
-| Tool                              | Source                                          | Status                     | Input Summary                                                                                                                                                                            | Output Summary |
-| --------------------------------- | ----------------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| `create_login_item`               | `pass-cli item create login`                    | Implemented                | required: `title`, `confirm`; optional: selector (`shareId` or `vaultName`), `username`, `email`, `password`, `url`, `generatePassword`                                                  | Created item   |
-| `create_login_item_from_template` | `pass-cli item create login --from-template`    | Implemented                | required: `template.title`, `confirm`; optional: selector (`shareId` or `vaultName`), `template.username`, `template.email`, `template.password`, `template.totp_uri`, `template.urls[]` | Created item   |
-| `create_note_item`                | `pass-cli item create note`                     | Implemented                | required: `title`, `confirm`; optional: selector (`shareId` or `vaultName`), `note`                                                                                                      | Created item   |
-| `create_credit_card_item`         | `pass-cli item create credit-card`              | Implemented                | required: `title`, `confirm`; optional: selector (`shareId` or `vaultName`), `cardholderName`, `number`, `cvv`, `expirationDate`, `pin`, `note`                                          | Created item   |
-| `create_wifi_item`                | `pass-cli item create wifi`                     | Implemented                | required: `title`, `ssid`, `confirm`; optional: selector (`shareId` or `vaultName`), `password`, `security`, `note`                                                                      | Created item   |
-| `create_custom_item`              | `pass-cli item create custom --from-template`   | Implemented                | required: `template.title`, `confirm`; optional: selector (`shareId` or `vaultName`), `template.note`, `template.sections[]`                                                             | Created item   |
-| `create_identity_item`            | `pass-cli item create identity --from-template` | Implemented                | required: `template.title`, `confirm`; optional: selector (`shareId` or `vaultName`), template identity fields                                                                           | Created item   |
-| `generate_ssh_key_item`           | `pass-cli item create ssh-key generate`         | Out of Scope (Out-of-Band) | n/a                                                                                                                                                                                      | n/a            |
-| `import_ssh_key_item`             | `pass-cli item create ssh-key import`           | Out of Scope (Out-of-Band) | n/a                                                                                                                                                                                      | n/a            |
+| Tool                              | Source                                          | Status                     | Input Summary                                                                                                                                                                                                       | Output Summary |
+| --------------------------------- | ----------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `create_login_item`               | `pass-cli item create login`                    | Implemented                | required: `title`, `confirm`; optional: selector (`shareId` or `vaultName`), `username`, `email`, `password`, `url`, `generatePassword`                                                                             | Created item   |
+| `create_login_item_from_template` | `pass-cli item create login --from-template`    | Implemented                | required: `template.title`, `confirm`; optional: selector (`shareId` or `vaultName`), `template.username`, `template.email`, `template.password`, `template.totp_uri`, `template.urls[]`, `template.extra_fields[]` | Created item   |
+| `create_note_item`                | `pass-cli item create note`                     | Implemented                | required: `title`, `confirm`; optional: selector (`shareId` or `vaultName`), `note`                                                                                                                                 | Created item   |
+| `create_credit_card_item`         | `pass-cli item create credit-card`              | Implemented                | required: `title`, `confirm`; optional: selector (`shareId` or `vaultName`), `cardholderName`, `number`, `cvv`, `expirationDate`, `pin`, `note`                                                                     | Created item   |
+| `create_wifi_item`                | `pass-cli item create wifi`                     | Implemented                | required: `title`, `ssid`, `confirm`; optional: selector (`shareId` or `vaultName`), `password`, `security`, `note`                                                                                                 | Created item   |
+| `create_custom_item`              | `pass-cli item create custom --from-template`   | Implemented                | required: `template.title`, `confirm`; optional: selector (`shareId` or `vaultName`), `template.note`, `template.sections[]`, `template.extra_fields[]`                                                             | Created item   |
+| `create_identity_item`            | `pass-cli item create identity --from-template` | Implemented                | required: `template.title`, `confirm`; optional: selector (`shareId` or `vaultName`), `template.extra_fields[]`, template identity fields                                                                           | Created item   |
+| `generate_ssh_key_item`           | `pass-cli item create ssh-key generate`         | Out of Scope (Out-of-Band) | n/a                                                                                                                                                                                                                 | n/a            |
+| `import_ssh_key_item`             | `pass-cli item create ssh-key import`           | Out of Scope (Out-of-Band) | n/a                                                                                                                                                                                                                 | n/a            |
 
-Notes:
+#### Template Contracts
 
-Current source-derived updates: optional `agentReason` applies to the seven creation tools above; WiFi uses `--from-template -` for every scope, including default vault, to avoid the direct flag-mode share-ID requirement. WiFi accepts `unspecified` and rejects whitespace-only SSIDs. Credit-card expiration is empty or `YYYY-MM` with year 2000–9999 and month 01–12. Custom field types use canonical lowercase `text`, `hidden`, `totp`, or `timestamp`; timestamps are signed 64-bit integer strings. Login templates accept nullable `totp_uri`. These are local input contracts, not claims that every upstream accepted input is exposed.
+The [snapshot](./testing/item-create-templates.snapshot.json) supplies examples for six CLI template types. Template resources are examples, not validation schemas or necessarily create-ready values: WiFi requires a nonblank SSID, and the CLI does not copy the credit-card template's `card_type` into the creation payload. Live `--get-template` calls remain outside the MCP tool surface.
 
-1. Docs verification (snapshot `v1.5.2` and `protonpass.github.io`, checked on March 6, 2026): explicit template schema examples are login-centric upstream.
-2. Empirical validation against the throwaway account on March 6, 2026 (`scripts/pass-dev.sh`) confirmed `--get-template` and `--from-template` support for `note`, `credit-card`, `custom`, `wifi`, and `identity` (in addition to `login`).
-3. Per-type template contracts and their validation limits are documented in the [CLI compatibility reference](./testing/PASS_CLI_2.3.3_COMPATIBILITY.md#existing-template-resources).
-4. `item create <type> --get-template` outputs should be treated as templates/examples, not strict schemas; `wifi` template defaults are a concrete case where baseline output is not directly create-ready.
-5. Additional-properties probe (March 6, 2026): unknown template keys are accepted by parser/create flow across tested types, but spot-check persistence indicates they are ignored/dropped; MCP contracts should not assume unknown keys become stored fields.
-6. Template-backed creation tools (`create_login_item_from_template`, `create_custom_item`, `create_identity_item`) use explicit strict schemas (`additionalProperties: false` behavior at MCP validation layer).
-7. `item create login --get-template` is currently out-of-band (not exposed as an MCP tool).
+`create_login_item_from_template`, `create_custom_item`, and `create_identity_item` use strict schemas that reject unknown keys. Each accepts optional `extra_fields`: an array of strict objects with required `kind` and `title` strings and an optional `value` string. Kinds use canonical lowercase `text`, `hidden`, or `totp`; titles are at most 255 characters and values at most 10,000. Omitting the array or a field value preserves that omission when forwarding the template through stdin. Upstream defaults an omitted value to an empty string. These bounds and canonical spellings are MCP input policy.
+
+Login templates accept nullable optional `username`, `email`, `password`, and `totp_uri`, plus an optional `urls` string array. Custom templates accept nullable optional `note` and optional `sections`; each section requires `section_name` and `fields`, and each field requires `field_name`, `field_type`, and `value`. Section field types are `text`, `hidden`, `totp`, or `timestamp`; timestamp values are signed 64-bit integer strings in Unix seconds. Identity templates accept the nullable optional fields defined in the [creation schemas](../src/tools/item/schemas-create.ts).
+
+Optional `agentReason` applies to all seven creation tools. WiFi uses `--from-template -` in every scope to send its password through stdin; it accepts `unspecified` security and rejects whitespace-only SSIDs. Credit-card expiration is empty or `YYYY-MM` with year 2000–9999 and month 01–12.
 
 ### Item Alias, Attachment, and Members
 
