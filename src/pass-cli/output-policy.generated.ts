@@ -20,6 +20,7 @@ export const FORMAT_OUTPUT_COMMAND_PREFIXES: readonly (readonly string[])[] = [
   ["item", "totp"],
   ["item", "alias", "create"],
   ["item", "member", "list"],
+  ["item", "attachment", "list"],
 ];
 
 export const PATH_OUTPUT_COMMAND_PREFIXES: readonly (readonly string[])[] = [

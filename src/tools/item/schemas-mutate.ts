@@ -32,6 +32,12 @@ export const updateItemInputSchema = z
     itemId: z.string().max(100).optional().describe("Item ID to update"),
     itemTitle: z.string().max(255).optional().describe("Item title to update"),
     fields: z.array(z.string().max(1024)).min(1).describe("Fields to update (key=value pairs)"),
+    fieldType: z
+      .enum(["text", "hidden", "totp"])
+      .optional()
+      .describe(
+        "Type for all custom fields newly created by this call; defaults to text. Existing fields retain their type.",
+      ),
     confirm: confirmInput,
   })
   .refine((input) => !(input.shareId && input.vaultName), {

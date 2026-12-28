@@ -14,6 +14,8 @@ import {
   EXPECTED_TOOL_NAMES,
   ITEM_TEMPLATE_TYPES,
   readMcpSmokeCliCalls,
+  SMOKE_ATTACHMENT_LIST_ARGS,
+  SMOKE_ATTACHMENTS,
 } from "./mcp-smoke-fixture.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -121,6 +123,22 @@ async function checkToolErrors(run, fixture) {
   assert.equal(result.isError, true);
   assert.match(result.content[0].text, /write operations are disabled/i);
 
+  const upload = await run([
+    "--method",
+    "tools/call",
+    "--tool-name",
+    "upload_item_attachment",
+    "--tool-args-json",
+    JSON.stringify({
+      shareId: "smoke-share",
+      itemId: "smoke-item",
+      filePath: "must-not-be-read.txt",
+      confirm: true,
+    }),
+  ]);
+  assertToolError(upload, "tool_is_error");
+  assert.match(JSON.parse(upload.stdout).result.content[0].text, /write operations are disabled/i);
+
   const unknown = await run(["--method", "tools/call", "--tool-name", "smoke_tool_does_not_exist"]);
   assertToolError(unknown, "tool_not_found");
   assert.deepEqual(
@@ -139,6 +157,28 @@ async function checkSafeRead(run, fixture) {
   assert.deepEqual(await readMcpSmokeCliCalls(fixture.logPath), [["info", "--output", "json"]]);
 }
 
+async function checkAttachmentRead(run, fixture) {
+  const result = successResult(
+    await run([
+      "--method",
+      "tools/call",
+      "--tool-name",
+      "list_item_attachments",
+      "--tool-args-json",
+      JSON.stringify({ shareId: "smoke-share", itemId: "smoke-item" }),
+    ]),
+  );
+  assert.notEqual(result.isError, true);
+  assert.deepEqual(result.structuredContent, { attachments: SMOKE_ATTACHMENTS });
+  assert.deepEqual(result.content, [
+    { type: "text", text: JSON.stringify(result.structuredContent, null, 2) },
+  ]);
+  assert.deepEqual(
+    (await readMcpSmokeCliCalls(fixture.logPath)).at(-1),
+    SMOKE_ATTACHMENT_LIST_ARGS,
+  );
+}
+
 async function main() {
   const temporaryRoot = await mkdtemp(join(tmpdir(), "proton-pass-inspector-smoke-"));
   try {
@@ -150,6 +190,7 @@ async function main() {
     await checkToolsAndResources(run);
     await checkToolErrors(run, fixture);
     await checkSafeRead(run, fixture);
+    await checkAttachmentRead(run, fixture);
     process.stdout.write(
       `Inspector v2 smoke passed: ${EXPECTED_TOOL_NAMES.length} tools, template catalog, ` +
         "safe read, denied write (zero CLI calls), and exit-5 JSON error envelopes.\n",

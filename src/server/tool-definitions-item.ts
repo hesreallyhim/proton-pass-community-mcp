@@ -26,6 +26,8 @@ import {
   listItemMembersInputSchema,
   listItemsHandler,
   listItemsInputSchema,
+  listItemAttachmentsHandler,
+  listItemAttachmentsInputSchema,
   moveItemHandler,
   moveItemInputSchema,
   removeItemMemberHandler,
@@ -42,6 +44,8 @@ import {
   updateItemInputSchema,
   updateItemMemberHandler,
   updateItemMemberInputSchema,
+  uploadItemAttachmentHandler,
+  uploadItemAttachmentInputSchema,
   viewItemHandler,
   viewItemInputSchema,
 } from "../tools/item.js";
@@ -117,7 +121,7 @@ export function createItemToolDefinitions(passCli: PassCliRunner): ToolDefinitio
     ),
     inputTool(
       "update_item",
-      "Update an item using selectors and field assignments.",
+      "Update an item using selectors and field assignments. fieldType controls newly created custom fields; existing fields keep their types. For requests creating fields of different types, group assignments by type and make separate calls using the same stable shareId/itemId. Coordinate those calls and summarize the combined outcome for the user. If a call fails, inspect the item before retrying or continuing; a failed call may already have applied its changes.",
       updateItemInputSchema,
       (input) => updateItemHandler(passCli, input),
     ),
@@ -135,6 +139,18 @@ export function createItemToolDefinitions(passCli: PassCliRunner): ToolDefinitio
       "Permanently delete an item by share ID and item ID, bypassing trash.",
       deleteItemInputSchema,
       (input) => deleteItemHandler(passCli, input),
+    ),
+    inputTool(
+      "list_item_attachments",
+      "List an item's attachment IDs, names and sizes without downloading file contents. Uses the default vault when scope is omitted.",
+      listItemAttachmentsInputSchema,
+      (input) => listItemAttachmentsHandler(passCli, input),
+    ),
+    inputTool(
+      "upload_item_attachment",
+      "Read a local file on the server host and upload it into a Proton Pass item. Requires write permission and confirmation. Uses the default vault when scope is omitted.",
+      uploadItemAttachmentInputSchema,
+      (input) => uploadItemAttachmentHandler(passCli, input),
     ),
     inputTool(
       "download_item_attachment",
