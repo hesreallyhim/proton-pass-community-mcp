@@ -6,6 +6,8 @@ Release and upstream-maintenance procedures for project maintainers.
 
 [Release Please](../.github/workflows/release-please.yml) uses [manifest configuration](../release-please-config.json) to maintain version and changelog PRs on `main`. Merging a release PR creates a draft GitHub release and its tag, then dispatches the [publishing workflow](../.github/workflows/publish-npm.yml) on that tag through the `npm-publish` environment.
 
+The publishing workflow accepts stable versions (`X.Y.Z`) and numbered betas (`X.Y.Z-beta.N`). Betas are marked as GitHub prereleases and published under npm's `beta` tag; stable releases use `latest`. Use a `Release-As:` commit footer to request an exact version from Release Please.
+
 The publishing workflow validates the package, builds and signs its tarball, and attaches the tarball, checksum, and Sigstore bundle while the release is a draft. It then publishes the GitHub release and sends that exact tarball to npm using trusted publishing. Published releases are immutable.
 
 To resume an interrupted publication, dispatch the publishing workflow on its release tag:

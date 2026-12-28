@@ -25,21 +25,28 @@ function parseJson(text, description) {
 }
 
 function validateWorkflowIdentity(env) {
-  const match = /^refs\/tags\/v((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$/.exec(
-    env.GITHUB_REF ?? "",
-  );
-  if (!match) throw new Error("Publishing requires a stable vX.Y.Z tag ref.");
+  const match =
+    /^refs\/tags\/v((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(-beta\.(?:0|[1-9]\d*))?)$/.exec(
+      env.GITHUB_REF ?? "",
+    );
+  if (!match) throw new Error("Publishing requires a vX.Y.Z or vX.Y.Z-beta.N tag ref.");
   const repo = env.GITHUB_REPOSITORY;
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo ?? ""))
     throw new Error("Invalid GitHub repository.");
   const expectedWorkflow = `${repo}/${WORKFLOW}@${env.GITHUB_REF}`;
   if (env.GITHUB_WORKFLOW_REF !== expectedWorkflow)
     throw new Error("Unexpected publishing workflow identity.");
-  return { repo, version: match[1], expectedWorkflow };
+  return {
+    repo,
+    version: match[1],
+    expectedWorkflow,
+    prerelease: Boolean(match[2]),
+    npmTag: match[2] ? "beta" : "latest",
+  };
 }
 
 async function validateContext(root, env, run) {
-  const { repo, version, expectedWorkflow } = validateWorkflowIdentity(env);
+  const { repo, version, expectedWorkflow, prerelease, npmTag } = validateWorkflowIdentity(env);
   const manifest = parseJson(await readFile(join(root, "package.json"), "utf8"), "package.json");
   if (manifest.version !== version)
     throw new Error("Package version does not match the release tag.");
@@ -55,6 +62,8 @@ async function validateContext(root, env, run) {
     tag,
     manifest,
     tarball,
+    prerelease,
+    npmTag,
     identity: `${env.GITHUB_SERVER_URL ?? "https://github.com"}/${expectedWorkflow}`,
   };
 }
@@ -74,10 +83,10 @@ async function readRelease(context, run) {
     !Number.isInteger(release?.databaseId) ||
     release.databaseId <= 0 ||
     release.tagName !== context.tag ||
-    release.isPrerelease !== false ||
+    release.isPrerelease !== context.prerelease ||
     typeof release.isDraft !== "boolean"
   )
-    throw new Error("Expected a stable GitHub release matching the tag.");
+    throw new Error("Expected a GitHub release matching the tag and prerelease status.");
   if (!release.isDraft && release.isImmutable !== true)
     throw new Error("Published release recovery requires an immutable release.");
   return release;
@@ -242,6 +251,8 @@ export async function publishRelease({
       join(directory, context.tarball),
       "--ignore-scripts",
       "--provenance",
+      "--tag",
+      context.npmTag,
     ]);
   } else log("Matching npm artifact already published");
   return {
