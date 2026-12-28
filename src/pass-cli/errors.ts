@@ -1,3 +1,5 @@
+import { cliErrorFrames } from "./error-frames.js";
+
 export type PassCliAuthErrorCode = "AUTH_REQUIRED" | "AUTH_EXPIRED" | "AUTH_LOCKED";
 
 const AUTH_REQUIRED_PHRASES = [
@@ -6,6 +8,7 @@ const AUTH_REQUIRED_PHRASES = [
   "please login",
   "please log in",
   "requires an authenticated client",
+  "this operation requires an authenticated client",
   "authentication required",
   "unauthorized",
 ];
@@ -38,21 +41,28 @@ export class PassCliAuthError extends Error {
 }
 
 export function classifyPassCliAuthErrorText(text: string): PassCliAuthErrorCode | null {
-  const normalized = (text ?? "").toLowerCase();
-
-  if (/session is locked|sessionlocked|session locked/.test(normalized)) return "AUTH_LOCKED";
-
+  const frames = cliErrorFrames(text);
   if (
-    AUTH_EXPIRED_PHRASES.some((phrase) => normalized.includes(phrase)) ||
-    (normalized.includes("token") && normalized.includes("expired"))
+    frames.some((frame) =>
+      /^(?:session is locked\b|session locked\b|sessionlocked\b|could not perform operation\. reason: sessionlocked\b)/.test(
+        frame,
+      ),
+    )
+  ) {
+    return "AUTH_LOCKED";
+  }
+  if (
+    frames.some(
+      (frame) =>
+        AUTH_EXPIRED_PHRASES.some((phrase) => frame.startsWith(phrase)) ||
+        /^(?:unauthorized:\s*)?token (?:has )?expired\b/.test(frame),
+    )
   ) {
     return "AUTH_EXPIRED";
   }
-
-  if (AUTH_REQUIRED_PHRASES.some((phrase) => normalized.includes(phrase))) {
+  if (frames.some((frame) => AUTH_REQUIRED_PHRASES.some((phrase) => frame.startsWith(phrase)))) {
     return "AUTH_REQUIRED";
   }
-
   return null;
 }
 

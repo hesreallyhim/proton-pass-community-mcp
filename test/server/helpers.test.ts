@@ -518,6 +518,17 @@ describe("helpers", () => {
     ["token has expired", "AUTH_EXPIRED"],
     ["Unauthorized: token expired", "AUTH_EXPIRED"],
     ["Forbidden: agent lacks this capability", null],
+    ["Error: Error getting user info\nCaused by:\n  0: No active session", "AUTH_REQUIRED"],
+    ["Error: Could not perform operation. Reason: SessionLocked", "AUTH_LOCKED"],
+    ["Error loading local session: Error getting user info: No active session", "AUTH_REQUIRED"],
+    ["Error finding vault [SessionLocked]: vault not found", null],
+    ["Error finding vault [No active session]: vault not found", null],
+    ["Error opening cache file: /tmp/session is locked/cache", null],
+    ["Error reading template file: /tmp/session locked/input.json", null],
+    ["Error reading template file: /tmp/not logged in/input.json", null],
+    ["Error reading template file: /tmp/token has expired/input.json", null],
+    ["Error finding vault [session expired]: vault not found", null],
+    ["Error finding vault [unauthorized]: vault not found", null],
     ["unknown error", null],
   ] as const)("classifies auth failure text: %s", (text, expected) => {
     expect(classifyPassCliAuthErrorText(text)).toBe(expected);

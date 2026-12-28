@@ -1,3 +1,5 @@
+import { cliErrorFrames } from "./error-frames.js";
+
 export const OPERATIONAL_ERROR_CODES = [
   "CLI_NOT_FOUND",
   "CLI_NOT_EXECUTABLE",
@@ -110,18 +112,6 @@ function classifyProcessErrorCode(code: unknown): OperationalErrorCode | null {
   return null;
 }
 
-function diagnosticFrames(stderr: unknown): string[] {
-  if (typeof stderr !== "string") return [];
-  return stderr
-    .toLowerCase()
-    .split(/\r?\n/)
-    .flatMap((line) => {
-      const frame = line.trim().replace(/^(?:(?:error:|\d+:)\s*)+/, "");
-      const nested = frame.replace(/^(?:error loading (?:local session|from storage):\s*)+/, "");
-      return [frame, nested];
-    });
-}
-
 function hasDiagnostic(frames: string[], phrases: string[]) {
   return frames.some((frame) => phrases.some((phrase) => frame.startsWith(phrase)));
 }
@@ -133,7 +123,7 @@ export function classifyOperationalError(error: {
   const processErrorCode = classifyProcessErrorCode(error.code);
   if (processErrorCode) return processErrorCode;
 
-  const frames = diagnosticFrames(error.stderr);
+  const frames = cliErrorFrames(error.stderr);
   if (hasDiagnostic(frames, KEY_PROVIDER_DIAGNOSTICS)) return "KEY_PROVIDER_ERROR";
   if (hasDiagnostic(frames, STORAGE_DIAGNOSTICS)) return "SESSION_STORAGE_ERROR";
   if (

@@ -15,6 +15,11 @@ afterEach(restoreProcessEnvAndMocks);
 
 const SECRET = "must-not-escape";
 const failures = [
+  [{ stderr: `Error finding vault [SessionLocked]: vault not found ${SECRET}` }, "CLI_ERROR"],
+  [{ stderr: `Error finding vault [No active session]: vault not found ${SECRET}` }, "CLI_ERROR"],
+  [{ stderr: `Error opening cache file: /tmp/session is locked/${SECRET}` }, "CLI_ERROR"],
+  [{ stderr: `Error reading template file: /tmp/token has expired/${SECRET}` }, "CLI_ERROR"],
+  [{ stderr: `Error reading template file: /tmp/not logged in/${SECRET}` }, "CLI_ERROR"],
   [
     {
       stderr: `Error: Error getting base dir\nCaused by:\nSession directory is accessible by group or others: /tmp/error accessing key provider/${SECRET}/.session`,
