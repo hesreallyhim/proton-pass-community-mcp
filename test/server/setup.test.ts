@@ -175,11 +175,11 @@ describe("server setup", () => {
       { handler: (input?: any) => Promise<unknown> }
     >;
 
-    await tools.view_session_info.handler();
-    await tools.check_status.handler();
+    await tools.check_session.handler({});
+    await tools.check_cli_version.handler({});
     await tools.inject.handler({ inFile: "template.env", confirm: true });
     await tools.run.handler({ command: ["echo", "hello"], confirm: true });
-    await tools.view_user_info.handler({ output: "json" });
+    await tools.view_user_info.handler({});
     await tools.view_settings.handler();
     await tools.set_default_vault.handler({ vaultName: "Sandbox", confirm: true });
     await tools.unset_default_vault.handler({ confirm: true });
@@ -391,7 +391,7 @@ describe("server setup", () => {
     expect(tools.remove_item_member).toBeDefined();
     expect(tools.create_item_alias).toBeDefined();
 
-    expect(runner).toHaveBeenCalledTimes(48);
+    expect(runner).toHaveBeenCalledTimes(47);
   });
 
   it("registered tool handlers return standardized auth error payloads", async () => {
@@ -404,15 +404,14 @@ describe("server setup", () => {
       { handler: (input?: any) => Promise<unknown> }
     >;
 
-    const result = (await tools.view_session_info.handler()) as any;
+    const result = (await tools.check_session.handler({})) as any;
 
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toMatchObject({
-      error_code: "AUTH_REQUIRED",
-      retryable: true,
-      auth_managed_by_user: true,
+      status: "unauthenticated",
+      error: { code: "AUTH_REQUIRED" },
     });
-    expect(result.content?.[0]?.text).toContain('Run "pass-cli login"');
+    expect(result.content?.[0]?.text).toContain("Run pass-cli login");
   });
 
   it("startServer uses provided server, transport, and callback", async () => {

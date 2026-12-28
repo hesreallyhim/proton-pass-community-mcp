@@ -29,9 +29,9 @@ The server exposes the following MCP tool surface:
 
 | Tool                              | Purpose                                          |
 | --------------------------------- | ------------------------------------------------ |
-| `view_session_info`               | Session/account status from `pass-cli info`      |
+| `check_session`                   | Session preflight without account details        |
 | `view_user_info`                  | User account details from `pass-cli user info`   |
-| `check_status`                    | Check user authentication status and CLI version |
+| `check_cli_version`               | Check CLI version compatibility against baseline |
 | `inject`                          | Inject secrets into template files               |
 | `run`                             | Run commands with secret references resolved     |
 | `list_vaults`                     | List vaults                                      |
@@ -173,19 +173,19 @@ Example MCP server config using `npx` package execution:
 3. On auth failure, tools return standardized `AUTH_*` errors and a retry instruction.
 4. The MCP server does not collect credentials, OTP codes, private keys, or PAT values.
 5. PAT-backed login does not change the boundary: login/logout remain outside MCP, and PAT provisioning is not currently exposed as an MCP tool surface.
-6. Use `check_status` once as a session preflight (not per tool call); rely on `AUTH_*` fallback errors if the session later expires.
-7. `check_status` compares your local CLI version against the compatibility baseline and reports a version assessment for LLMs:
+6. Use `check_session` once as a session preflight (not per tool call); rely on `AUTH_*` fallback errors if the session later expires.
+7. `check_cli_version` compares your local CLI version against the compatibility baseline and reports a version assessment for LLMs:
    - `equal`: exact semver match
    - `compatible`: semver differs but appears compatible by policy
-   - `possibly_incompatible`: semver indicates potential drift, or version parsing/execution prevented a strict comparison
-8. Version assessments are advisory. `check_status` is marked as an MCP error only when connectivity/authentication fails.
+   - `possibly_incompatible`: semver indicates potential incompatibility
+8. Version mismatches are advisory. CLI execution and version-parsing failures are errors even when version drift is allowed.
 9. There is no MCP-specific API token auth layer in this server. Authentication methods are those supported by `pass-cli` in the server process environment.
 10. Agent provisioning and agent-token login also remain outside MCP. `agentReason` is an audit explanation, not a credential or authorization grant. It is forwarded only to that invocation as `PROTON_PASS_AGENT_REASON`; the server does not invent reasons or mutate its process environment. Non-agent sessions can omit it except on the four mutation tools listed above. Permission/capability denials remain errors rather than instructions to reauthenticate.
-11. A valid reason does not make mutation and audit delivery atomic. Never automatically retry a failed mutation: inspect its state first. `check_status` uses `info` plus `--version`; it is a session preflight, not proof that every capability or remote API call will succeed.
+11. A valid reason does not make mutation and audit delivery atomic. Never automatically retry a failed mutation: inspect its state first. `check_session` uses `info`; successful preflight does not guarantee every capability or remote operation.
 
 ## Startup Flags
 
-- `--allow-version-drift`: treat semver mismatch/version-parse uncertainty as compatible for `check_status`
+- `--allow-version-drift`: treat semver mismatch as compatible for `check_cli_version`
 
 Equivalent environment variable:
 

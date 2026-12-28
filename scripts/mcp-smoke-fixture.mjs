@@ -8,7 +8,8 @@ import { URL } from "node:url";
 export const EXPECTED_TOOL_NAMES = Object.freeze(
   [
     "accept_invite",
-    "check_status",
+    "check_session",
+    "check_cli_version",
     "create_credit_card_item",
     "create_custom_item",
     "create_identity_item",
@@ -53,7 +54,6 @@ export const EXPECTED_TOOL_NAMES = Object.freeze(
     "update_vault_member",
     "upload_item_attachment",
     "view_item",
-    "view_session_info",
     "view_settings",
     "view_user_info",
   ].sort(),
@@ -160,7 +160,15 @@ export async function runFakePassCli() {
   );
 
   const responses = new Map([
-    [JSON.stringify(["info", "--output", "json"]), JSON.stringify({ status: "mock-pass-info" })],
+    [
+      JSON.stringify(["info", "--output", "json"]),
+      JSON.stringify({
+        id: "mock-user",
+        release_track: "stable",
+        session_has_lock: true,
+        email: "must-not-escape@example.com",
+      }),
+    ],
     [
       JSON.stringify(["item", "list", "--share-id", "smoke-share", "--output", "json"]),
       JSON.stringify([

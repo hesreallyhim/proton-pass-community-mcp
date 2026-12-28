@@ -13,7 +13,7 @@ export type PassCliVersionPolicy = {
 export type PassCliVersionStatus = {
   baselineVersion: string;
   detectedVersion: string | null;
-  detectedRaw: string;
+  errorCode?: "CLI_ERROR" | "INVALID_RESPONSE";
   compatibilityStatus: CompatibilityStatus;
   reason: string;
   allowVersionDrift: boolean;
@@ -94,11 +94,9 @@ export async function checkPassCliVersion(
     return {
       baselineVersion,
       detectedVersion: null,
-      detectedRaw: "",
-      compatibilityStatus: allowVersionDrift ? "compatible" : "possibly_incompatible",
-      reason: allowVersionDrift
-        ? `Baseline version "${baselineVersion}" is not valid semver, but version-drift override is enabled.`
-        : `Baseline version "${baselineVersion}" is not valid semver; compatibility can only be inferred.`,
+      errorCode: "INVALID_RESPONSE",
+      compatibilityStatus: "possibly_incompatible",
+      reason: "The baseline version is not valid semver.",
       allowVersionDrift,
     };
   }
@@ -112,11 +110,9 @@ export async function checkPassCliVersion(
       return {
         baselineVersion,
         detectedVersion: null,
-        detectedRaw,
-        compatibilityStatus: allowVersionDrift ? "compatible" : "possibly_incompatible",
-        reason: allowVersionDrift
-          ? "Could not parse semantic version from pass-cli --version output, but version-drift override is enabled."
-          : "Could not parse semantic version from pass-cli --version output; compatibility can only be inferred.",
+        errorCode: "INVALID_RESPONSE",
+        compatibilityStatus: "possibly_incompatible",
+        reason: "Could not parse semantic version from pass-cli --version output.",
         allowVersionDrift,
       };
     }
@@ -129,20 +125,17 @@ export async function checkPassCliVersion(
     return {
       baselineVersion,
       detectedVersion: `${detectedSemver.major}.${detectedSemver.minor}.${detectedSemver.patch}`,
-      detectedRaw,
       compatibilityStatus,
       reason,
       allowVersionDrift,
     };
-  } catch (error) {
+  } catch {
     return {
       baselineVersion,
       detectedVersion: null,
-      detectedRaw: error instanceof Error ? error.message : String(error),
-      compatibilityStatus: allowVersionDrift ? "compatible" : "possibly_incompatible",
-      reason: allowVersionDrift
-        ? 'Failed to execute "pass-cli --version", but version-drift override is enabled.'
-        : 'Failed to execute "pass-cli --version"; compatibility can only be inferred.',
+      errorCode: "CLI_ERROR",
+      compatibilityStatus: "possibly_incompatible",
+      reason: 'Failed to execute "pass-cli --version".',
       allowVersionDrift,
     };
   }

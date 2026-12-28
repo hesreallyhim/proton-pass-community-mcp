@@ -23,7 +23,7 @@ The server requires these four inputs for every session type and validates them 
 
 `download_item_attachment` requires both `ALLOW_WRITE=1` and `confirm: true`, because it can overwrite local files. The same gates apply to all mutations, `inject`, and `run`. `delete_item` permanently deletes without requiring prior trash. Login, PAT/agent provisioning, and agent-token login remain out of band. Capability denials do not become re-login instructions merely because their error text says `Forbidden`.
 
-`check_status` uses `info` and `--version`, with 2.8.2 as its advisory baseline. It checks session/account availability, not every upstream capability or network route.
+`check_session` checks session availability using `info`, without returning account identity. Successful preflight does not guarantee every remote operation or permission. `check_cli_version` independently checks `--version` against the advisory 2.8.2 baseline.
 
 ## Shared Schemas
 
@@ -195,13 +195,21 @@ The inventory contains only registered tools. `?` marks an optional input; `conf
 
 ### Session and Utilities
 
-| Tool                | Source                                 | Input Summary                                          | Output Summary                                         |
-| ------------------- | -------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------ |
-| `check_status`      | `pass-cli info` + `pass-cli --version` | none                                                   | Session preflight + advisory CLI version compatibility |
-| `view_session_info` | `pass-cli info`                        | none                                                   | Account/session info                                   |
-| `view_user_info`    | `pass-cli user info`                   | `output?`                                              | User profile                                           |
-| `inject`            | `pass-cli inject`                      | `inFile`, `outFile?`, `fileMode?`, `force?`, `confirm` | Rendered text or file-write status                     |
-| `run`               | `pass-cli run`                         | `command[]`, `envFiles[]?`, `noMasking?`, `confirm`    | Command output                                         |
+| Tool                | Source                             | Input Summary                                          | Output Summary                         |
+| ------------------- | ---------------------------------- | ------------------------------------------------------ | -------------------------------------- |
+| `check_session`     | `pass-cli info --output json`      | none                                                   | Minimal session status                 |
+| `check_cli_version` | `pass-cli --version`               | none                                                   | CLI version and advisory compatibility |
+| `view_user_info`    | `pass-cli user info --output json` | none                                                   | Allowlisted profile                    |
+| `inject`            | `pass-cli inject`                  | `inFile`, `outFile?`, `fileMode?`, `force?`, `confirm` | Rendered text or file-write status     |
+| `run`               | `pass-cli run`                     | `command[]`, `envFiles[]?`, `noMasking?`, `confirm`    | Command output                         |
+
+### Diagnostic Responses
+
+`check_session`, `view_user_info`, and `check_cli_version` accept only `{}`. They publish output schemas and return the same validated JSON in `structuredContent` and text content. Failures set `isError: true` and include `error: {code, message, user_action?}` without raw CLI output. Codes are `AUTH_REQUIRED`, `AUTH_EXPIRED`, `AUTH_LOCKED`, `CLI_ERROR`, and `INVALID_RESPONSE`; only authentication failures provide login or unlock instructions.
+
+- `check_session`: `{status, error?}`. Status is `authenticated`, `unauthenticated`, `locked`, or `error`. Success returns only `{"status":"authenticated"}`; all other states include an error. A configured lock does not imply the session is currently locked.
+- `view_user_info`: `{profile, error?}`. The profile contains `email` and `plan` strings; nonnegative safe-integer `storage_used` and `storage_quota`; and nullable nonnegative safe integers `subscription_end`, `vault_limit`, `alias_limit`, `totp_limit`, and `session_lock_after_seconds`. Subscription end is a Unix timestamp in seconds; storage is in bytes and lock timeout in seconds. Unknown fields are omitted. On failure, `profile` is null.
+- `check_cli_version`: `{detected_version, baseline_version, assessment, allow_version_drift, error?}`. Assessment is `equal`, `compatible`, or `possibly_incompatible`; mismatches are advisory. Execution or parsing failure sets detected version and assessment to null and includes an error, regardless of the drift override. This tool does not check authentication.
 
 ### Vault Tools
 

@@ -150,10 +150,13 @@ async function checkToolErrors(run, fixture) {
 
 async function checkSafeRead(run, fixture) {
   const result = successResult(
-    await run(["--method", "tools/call", "--tool-name", "view_session_info"]),
+    await run(["--method", "tools/call", "--tool-name", "check_session"]),
   );
   assert.notEqual(result.isError, true);
-  assert.match(result.content[0].text, /mock-pass-info/);
+  assert.deepEqual(result.structuredContent, { status: "authenticated" });
+  assert.deepEqual(result.content, [
+    { type: "text", text: JSON.stringify(result.structuredContent, null, 2) },
+  ]);
   assert.deepEqual(await readMcpSmokeCliCalls(fixture.logPath), [["info", "--output", "json"]]);
 }
 

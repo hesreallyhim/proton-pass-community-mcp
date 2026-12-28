@@ -1,7 +1,8 @@
-export type PassCliAuthErrorCode = "AUTH_REQUIRED" | "AUTH_EXPIRED";
+export type PassCliAuthErrorCode = "AUTH_REQUIRED" | "AUTH_EXPIRED" | "AUTH_LOCKED";
 
 const AUTH_REQUIRED_PHRASES = [
   "not logged in",
+  "no active session",
   "please login",
   "please log in",
   "requires an authenticated client",
@@ -14,26 +15,32 @@ const AUTH_EXPIRED_PHRASES = ["session expired", "expired session"];
 export class PassCliAuthError extends Error {
   readonly name = "PassCliAuthError";
   readonly retryable = true;
-  readonly userAction = 'Run "pass-cli login" outside MCP, then retry this tool.';
+  readonly userAction: string;
 
   constructor(
     readonly code: PassCliAuthErrorCode,
     readonly details?: string,
   ) {
+    const command = code === "AUTH_LOCKED" ? "pass-cli session unlock" : "pass-cli login";
     const description =
       code === "AUTH_EXPIRED"
         ? "Proton Pass session expired."
-        : "Proton Pass authentication is required.";
+        : code === "AUTH_LOCKED"
+          ? "Proton Pass session is locked."
+          : "Proton Pass authentication is required.";
     super(
       `[${code}] ${description} Authentication is user-managed outside MCP. ` +
         "Do not provide credentials, OTP codes, or keys to the model. " +
-        'Run "pass-cli login" in your terminal and retry.',
+        `Run "${command}" in your terminal and retry.`,
     );
+    this.userAction = `Run "${command}" outside MCP, then retry this tool.`;
   }
 }
 
 export function classifyPassCliAuthErrorText(text: string): PassCliAuthErrorCode | null {
   const normalized = (text ?? "").toLowerCase();
+
+  if (/session is locked|sessionlocked|session locked/.test(normalized)) return "AUTH_LOCKED";
 
   if (
     AUTH_EXPIRED_PHRASES.some((phrase) => normalized.includes(phrase)) ||
