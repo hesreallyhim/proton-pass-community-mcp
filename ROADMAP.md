@@ -1,7 +1,5 @@
 # Roadmap
 
-For the next release, verify npm publication, package installation, and provenance.
-
 Potential future work includes:
 
 - MCP resources for browsing vaults and item references.
