@@ -14,7 +14,7 @@ export const viewItemInputSchema = z.object({
     .max(100)
     .optional()
     .describe(
-      "Specific raw CLI field to extract. For a complete list of built-in login URLs without other item contents, use list_item_urls.",
+      "CLI field to extract as text. The built-in login urls field excludes autofill_urls and matching modes. Custom fields take precedence; full item JSON includes both URL arrays.",
     ),
   output: z.enum(["json", "human"]).default("json").describe("Output format"),
 });

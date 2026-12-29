@@ -2,34 +2,29 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 
-import { createServer } from "../../src/server.js";
+import { createServer, type PassCliRunner } from "../../src/server.js";
 import { makeRunner, restoreProcessEnvAndMocks } from "./test-support.js";
 
 afterEach(restoreProcessEnvAndMocks);
 
-// CLI 2.8.2's updater can migrate legacy URLs into autofill_urls.
-const readback = {
-  item: {
-    id: "synthetic-item",
-    share_id: "synthetic-share",
-    content: {
-      title: "synthetic-login",
-      content: {
-        Login: {
-          username: "example-user",
-          urls: [],
-          autofill_urls: [{ url: "https://example.com", mode: "Default" }],
-        },
-      },
-      extra_fields: [],
-    },
-  },
-};
+async function withClient(runner: PassCliRunner, check: (client: Client) => Promise<void>) {
+  const server = createServer({ runPassCli: runner });
+  const client = new Client({ name: "login-update-contract-test", version: "1.0.0" });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  try {
+    await server.connect(serverTransport);
+    await client.connect(clientTransport);
+    await check(client);
+  } finally {
+    await client.close();
+    await server.close();
+  }
+}
 
 describe("login update discoverability", () => {
   it("publishes usable field names and executes its example through MCP", async () => {
     process.env.ALLOW_WRITE = "1";
-    const reason = "Verify the published login-update example with a fixture";
+    const reason = "Apply the published login-update example to a fixture";
     const runner = makeRunner(async (args) => {
       if (args[1] === "update") {
         expect(args).toEqual([
@@ -44,31 +39,16 @@ describe("login update discoverability", () => {
           "--field",
           "urls=https://example.com",
         ]);
-        return { stdout: "Updated field: username\nUpdated field: urls", stderr: "" };
+        return {
+          stdout: "Updated field: username\nUpdated field: urls\n",
+          stderr: "Item updated successfully: 2 field(s) updated, 0 custom field(s) created\n",
+        };
       }
-      if (args.includes("--field")) {
-        expect(args).toContain("username");
-        return { stdout: "example-user\n", stderr: "" };
-      }
-      expect(args).toEqual([
-        "item",
-        "view",
-        "--vault-name",
-        "synthetic-vault",
-        "--item-title",
-        "synthetic-login",
-        "--output",
-        "json",
-      ]);
-      return { stdout: JSON.stringify(readback), stderr: "" };
+      throw new Error(`Unexpected CLI command: ${args[1]}`);
     });
-    const server = createServer({ runPassCli: runner });
-    const client = new Client({ name: "login-update-contract-test", version: "1.0.0" });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    try {
-      await server.connect(serverTransport);
-      await client.connect(clientTransport);
+    await withClient(runner, async (client) => {
       const listed = await client.listTools();
+      expect(listed.tools.map((tool) => tool.name)).not.toContain("list_item_urls");
       const update = listed.tools.find((tool) => tool.name === "update_item");
       const fields = update?.inputSchema.properties?.fields as {
         description: string;
@@ -95,38 +75,68 @@ describe("login update discoverability", () => {
         },
       });
       expect(updated.isError).not.toBe(true);
+      expect(updated.content).toEqual([
+        {
+          type: "text",
+          text:
+            "Updated field: username\nUpdated field: urls\n\n" +
+            "Item updated successfully: 2 field(s) updated, 0 custom field(s) created",
+        },
+      ]);
       expect(runner).toHaveBeenNthCalledWith(1, expect.any(Array), undefined, {
         agentReason: reason,
       });
+      expect(runner).toHaveBeenCalledTimes(1);
+    });
+  });
 
-      const view = listed.tools.find((tool) => tool.name === "view_item");
-      const field = view?.inputSchema.properties?.field as { description: string };
-      expect(field.description).toContain("list_item_urls");
-      const username = await client.callTool({
+  it("preserves both CLI URL arrays, their order, duplicates and matching metadata", async () => {
+    const item = {
+      item: {
+        id: "synthetic-item",
+        share_id: "synthetic-share",
+        content: {
+          title: "synthetic-login",
+          content: {
+            Login: {
+              username: "example-user",
+              urls: ["https://second.example", "https://example.com", "https://example.com"],
+              autofill_urls: [
+                { url: "https://example.com", mode: "Never" },
+                { url: "https://example.com", mode: "Exact" },
+                { url: "https://example.com", mode: "Exact" },
+                { url: "https://second.example", mode: "Default" },
+                { url: "https://*.example.com/*", mode: "Pattern" },
+                { url: "^https://example[.]com/", mode: "RegularExpression" },
+              ],
+              additional_metadata: { preserved: true },
+            },
+          },
+          extra_fields: [{ name: "urls", content: { Text: "custom URL field" } }],
+        },
+      },
+    };
+    const runner = makeRunner({ stdout: JSON.stringify(item), stderr: "" });
+    await withClient(runner, async (client) => {
+      const result = await client.callTool({
         name: "view_item",
         arguments: {
-          ...selectors,
-          field: "username",
-          output: "json",
-          agentReason: reason,
+          shareId: "synthetic-share",
+          itemId: "synthetic-item",
         },
       });
-      expect(username.isError).not.toBe(true);
-      expect(username.content).toEqual([{ type: "text", text: "example-user" }]);
-      const urls = await client.callTool({
-        name: "list_item_urls",
-        arguments: {
-          ...selectors,
-          agentReason: reason,
-        },
-      });
-      expect(urls.isError).not.toBe(true);
-      expect(urls.structuredContent).toEqual({ urls: ["https://example.com"] });
-      expect(Object.keys(urls.structuredContent ?? {})).toEqual(["urls"]);
-      expect(runner).toHaveBeenCalledTimes(3);
-    } finally {
-      await client.close();
-      await server.close();
-    }
+      expect(result.isError).not.toBe(true);
+      expect(result.content).toEqual([{ type: "text", text: JSON.stringify(item, null, 2) }]);
+    });
+    expect(runner).toHaveBeenCalledExactlyOnceWith([
+      "item",
+      "view",
+      "--share-id",
+      "synthetic-share",
+      "--item-id",
+      "synthetic-item",
+      "--output",
+      "json",
+    ]);
   });
 });

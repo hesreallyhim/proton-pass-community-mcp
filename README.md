@@ -46,7 +46,6 @@ The server exposes the following MCP tool surface:
 | `list_items`                      | List vault or share items, omitting contents     |
 | `search_items`                    | Search items by title                            |
 | `view_item`                       | View item by URI or selectors                    |
-| `list_item_urls`                  | Built-in login URLs without other item contents  |
 | `create_vault`                    | Create a vault                                   |
 | `update_vault`                    | Update a vault name                              |
 | `delete_vault`                    | Delete a vault                                   |

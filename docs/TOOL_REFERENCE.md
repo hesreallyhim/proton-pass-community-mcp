@@ -12,7 +12,7 @@ This document describes the implemented MCP surface. Input schemas are published
 
 ## CLI Compatibility Policy
 
-The compatibility baseline is CLI 2.8.2, covering 50 tools and seven static resources. Local fixtures verify the wrapper contracts against reviewed upstream source; they do not establish live vault compatibility.
+The compatibility baseline is CLI 2.8.2, covering 49 tools and seven static resources. Local fixtures verify the wrapper contracts against reviewed upstream source; they do not establish live vault compatibility.
 
 `agentReason` must contain non-whitespace text and at most 300 Unicode code points; its original text is preserved. It is passed in a copy of the child environment as `PROTON_PASS_AGENT_REASON`, never as a command argument, never generated automatically, and never assigned to global process state. It provides an audit explanation, not permission to access secrets or mutate data.
 
@@ -21,7 +21,7 @@ The compatibility baseline is CLI 2.8.2, covering 50 tools and seven static reso
 | Required for every session type, validated before invoking the CLI | `update_item`, `trash_item`, `untrash_item`, `update_vault`                                                                                                                                                                                                                                                |
 | Optional input; agent sessions require it upstream                 | `view_item`, `generate_item_totp`, `create_login_item`, `create_login_item_from_template`, `create_note_item`, `create_credit_card_item`, `create_wifi_item`, `create_custom_item`, `create_identity_item`, `move_item`, `delete_item`, `list_item_attachments`, `upload_item_attachment`, `inject`, `run` |
 
-The server requires these four inputs for every session type and validates them before invoking the CLI. Upstream also validates reasons before these mutations. An inherited environment reason does not replace a required tool input. Optional omissions preserve the inherited CLI environment. Audit delivery and mutation are not atomic; callers must inspect state before retrying a failed mutation.
+These four tools require `agentReason` for every session type and validate it before invoking the CLI. Upstream also validates reasons before these mutations. An inherited environment reason does not replace a required tool input. Optional omissions preserve the inherited CLI environment. Audit delivery and mutation are not atomic; callers must inspect state before retrying a failed mutation.
 
 `download_item_attachment` requires both `ALLOW_WRITE=1` and `confirm: true`, because it can overwrite local files. The same gates apply to all mutations, `inject`, and `run`. `delete_item` permanently deletes without requiring prior trash. Login, PAT/agent provisioning, and agent-token login remain out of band. Capability denials do not become re-login instructions merely because their error text says `Forbidden`.
 
@@ -235,9 +235,7 @@ The inventory contains only registered tools. `?` marks an optional input; `conf
 | `view_item`          | `pass-cli item view` | `uri` or selector tuple, `field?`, `output?`                                             | Full item or selected field |
 | `generate_item_totp` | `pass-cli item totp` | `uri` or selector tuple, `field?`, `output?`                                             | TOTP value(s)               |
 
-### Login URLs
-
-`list_item_urls` accepts an item-only `uri`, or exactly one of `shareId`/`vaultName` and one of `itemId`/`itemTitle`, plus optional `agentReason`. It is read-only and returns only `{urls: string[]}` in mirrored JSON text and `structuredContent`. URL values are preserved exactly, with exact duplicates removed in first-seen order. Custom fields and autofill modes are omitted. Non-login items and malformed CLI responses fail without returning raw item data.
+`view_item` preserves all fields in the CLI item JSON, including both login URL arrays and autofill matching modes. The built-in `urls` field returns comma-separated text from the `urls` array only. Custom fields with matching names take precedence over login built-ins.
 
 ### Item Write and Lifecycle
 
@@ -254,7 +252,7 @@ The inventory contains only registered tools. `?` marks an optional input; `conf
 
 `update_item.fields` contains `key=value` assignments, split at the first `=`. Common built-ins are `title` and `note`; login built-ins are `email`, `username`, `password`, and `urls`. For example, `["username=example-user", "urls=https://example.com"]` replaces the username and adds a login URL. URL values are comma-separated and additive; an empty `urls=` does not remove existing URLs. Use plural `urls`: unknown keys such as `url` create custom fields, and existing custom fields with matching names take precedence over login built-ins.
 
-Use `list_item_urls` to verify login URL updates. It returns `{ "urls": ["https://example.com"] }`, removes exact duplicates, and omits unrelated item contents. Raw `view_item` field extraction retains CLI semantics; a custom field named `urls` remains distinct from the built-in URLs.
+`update_item` returns the CLI's per-field messages and success summary, including the counts of updated fields and newly created custom fields.
 
 ### Item Creation
 
