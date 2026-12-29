@@ -248,7 +248,7 @@ The inventory contains only registered tools. `?` marks an optional input; `conf
 
 `update_item`, `trash_item`, and `untrash_item` use the CLI default vault when their scope selector is omitted. `update_item.fieldType` selects the type of newly created custom fields and defaults to `text`; existing fields retain their types.
 
-`update_item.fields` contains `key=value` assignments, split at the first `=`. Common built-ins are `title` and `note`; login built-ins are `email`, `username`, `password`, and `urls`. For example, `["username=smoke-user", "urls=https://example.com"]` replaces the username and adds a login URL. URL values are comma-separated and additive; an empty `urls=` does not remove existing URLs. Use plural `urls`: unknown keys such as `url` create custom fields, and existing custom fields with matching names take precedence over login built-ins.
+`update_item.fields` contains `key=value` assignments, split at the first `=`. Common built-ins are `title` and `note`; login built-ins are `email`, `username`, `password`, and `urls`. For example, `["username=example-user", "urls=https://example.com"]` replaces the username and adds a login URL. URL values are comma-separated and additive; an empty `urls=` does not remove existing URLs. Use plural `urls`: unknown keys such as `url` create custom fields, and existing custom fields with matching names take precedence over login built-ins.
 
 The CLI can migrate legacy `item.content.content.Login.urls` into `item.content.content.Login.autofill_urls[].url`; an extracted `field: "urls"` read can omit URLs after migration. Full JSON `view_item` output includes both locations and other item contents.
 

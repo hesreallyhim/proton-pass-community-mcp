@@ -16,7 +16,7 @@ const readback = {
       title: "synthetic-login",
       content: {
         Login: {
-          username: "smoke-user",
+          username: "example-user",
           urls: [],
           autofill_urls: [{ url: "https://example.com", mode: "Default" }],
         },
@@ -40,7 +40,7 @@ describe("login update discoverability", () => {
           "--item-title",
           "synthetic-login",
           "--field",
-          "username=smoke-user",
+          "username=example-user",
           "--field",
           "urls=https://example.com",
         ]);
@@ -78,7 +78,7 @@ describe("login update discoverability", () => {
       expect(fields.description).toContain("unknown names create custom fields");
       expect(fields.description).toContain("custom fields with the same name take precedence");
       expect(fields.items.description).toContain("first '='");
-      expect(fields.examples).toEqual([["username=smoke-user", "urls=https://example.com"]]);
+      expect(fields.examples).toEqual([["username=example-user", "urls=https://example.com"]]);
 
       const selectors = { vaultName: "synthetic-vault", itemTitle: "synthetic-login" };
       const updated = await client.callTool({
@@ -110,7 +110,7 @@ describe("login update discoverability", () => {
       });
       expect(result.isError).not.toBe(true);
       const payload = JSON.parse((result.content as Array<{ text: string }>)[0].text);
-      expect(payload.item.content.content.Login.username).toBe("smoke-user");
+      expect(payload.item.content.content.Login.username).toBe("example-user");
       expect(
         payload.item.content.content.Login.autofill_urls.map((entry: { url: string }) => entry.url),
       ).toContain("https://example.com");
