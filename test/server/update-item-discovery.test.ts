@@ -46,6 +46,10 @@ describe("login update discoverability", () => {
         ]);
         return { stdout: "Updated field: username\nUpdated field: urls", stderr: "" };
       }
+      if (args.includes("--field")) {
+        expect(args).toContain("username");
+        return { stdout: "example-user\n", stderr: "" };
+      }
       expect(args).toEqual([
         "item",
         "view",
@@ -97,25 +101,29 @@ describe("login update discoverability", () => {
 
       const view = listed.tools.find((tool) => tool.name === "view_item");
       const field = view?.inputSchema.properties?.field as { description: string };
-      expect(field.description).toContain("urls extraction may omit migrated URLs");
-      expect(field.description).toContain("other item contents");
-      expect(field.description).toContain("autofill_urls[].url");
-      const result = await client.callTool({
+      expect(field.description).toContain("list_item_urls");
+      const username = await client.callTool({
         name: "view_item",
         arguments: {
           ...selectors,
+          field: "username",
           output: "json",
           agentReason: reason,
         },
       });
-      expect(result.isError).not.toBe(true);
-      const payload = JSON.parse((result.content as Array<{ text: string }>)[0].text);
-      expect(payload.item.content.content.Login.username).toBe("example-user");
-      expect(
-        payload.item.content.content.Login.autofill_urls.map((entry: { url: string }) => entry.url),
-      ).toContain("https://example.com");
-      expect(payload.item.content.extra_fields).toEqual([]);
-      expect(runner).toHaveBeenCalledTimes(2);
+      expect(username.isError).not.toBe(true);
+      expect(username.content).toEqual([{ type: "text", text: "example-user" }]);
+      const urls = await client.callTool({
+        name: "list_item_urls",
+        arguments: {
+          ...selectors,
+          agentReason: reason,
+        },
+      });
+      expect(urls.isError).not.toBe(true);
+      expect(urls.structuredContent).toEqual({ urls: ["https://example.com"] });
+      expect(Object.keys(urls.structuredContent ?? {})).toEqual(["urls"]);
+      expect(runner).toHaveBeenCalledTimes(3);
     } finally {
       await client.close();
       await server.close();

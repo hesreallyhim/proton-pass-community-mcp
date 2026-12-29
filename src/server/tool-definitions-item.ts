@@ -22,6 +22,9 @@ import {
   downloadItemAttachmentInputSchema,
   itemTotpHandler,
   itemTotpInputSchema,
+  listItemUrlsHandler,
+  listItemUrlsInputSchema,
+  listItemUrlsOutputSchema,
   listItemMembersHandler,
   listItemMembersInputSchema,
   listItemsHandler,
@@ -65,6 +68,15 @@ export function createItemToolDefinitions(passCli: PassCliRunner): ToolDefinitio
       viewItemInputSchema,
       (input) => viewItemHandler(passCli, input),
     ),
+    {
+      ...inputTool(
+        "list_item_urls",
+        "List a login item's built-in URLs as one deduplicated list, without passwords, notes, TOTP data, custom fields, or autofill modes. Accepts an item URI or explicit vault/share and item selectors. Use this to verify login URL updates.",
+        listItemUrlsInputSchema,
+        (input) => listItemUrlsHandler(passCli, input),
+      ),
+      outputSchema: listItemUrlsOutputSchema,
+    },
     inputTool(
       "generate_item_totp",
       "Generate TOTP code(s) for an item by URI or selectors, optionally targeting a specific field.",
@@ -121,7 +133,7 @@ export function createItemToolDefinitions(passCli: PassCliRunner): ToolDefinitio
     ),
     inputTool(
       "update_item",
-      "Update an item using selectors and key=value assignments. The fields schema documents login field names, URL addition, and readback limitations. fieldType controls newly created custom fields; existing fields keep their types. For requests creating fields of different types, group assignments by type and make separate calls using the same stable shareId/itemId. If a call fails, inspect the item before retrying or continuing; a failed call may already have applied its changes.",
+      "Update an item using selectors and key=value assignments. The fields schema documents login field names, URL addition, and URL-only verification. fieldType controls newly created custom fields; existing fields keep their types. For requests creating fields of different types, group assignments by type and make separate calls using the same stable shareId/itemId. If a call fails, inspect the item before retrying or continuing; a failed call may already have applied its changes.",
       updateItemInputSchema,
       (input) => updateItemHandler(passCli, input),
     ),

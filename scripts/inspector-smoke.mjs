@@ -16,6 +16,8 @@ import {
   readMcpSmokeCliCalls,
   SMOKE_ATTACHMENT_LIST_ARGS,
   SMOKE_ATTACHMENTS,
+  SMOKE_ITEM_URLS,
+  SMOKE_ITEM_URL_ARGS,
 } from "./mcp-smoke-fixture.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -182,6 +184,26 @@ async function checkAttachmentRead(run, fixture) {
   );
 }
 
+async function checkUrlRead(run, fixture) {
+  const result = successResult(
+    await run([
+      "--method",
+      "tools/call",
+      "--tool-name",
+      "list_item_urls",
+      "--tool-args-json",
+      JSON.stringify({ shareId: "smoke-share", itemId: "smoke-item" }),
+    ]),
+  );
+  assert.notEqual(result.isError, true);
+  assert.deepEqual(result.structuredContent, { urls: SMOKE_ITEM_URLS });
+  assert.deepEqual(result.content, [
+    { type: "text", text: JSON.stringify(result.structuredContent, null, 2) },
+  ]);
+  assert.ok(!JSON.stringify(result).includes("must-not-escape"));
+  assert.deepEqual((await readMcpSmokeCliCalls(fixture.logPath)).at(-1), SMOKE_ITEM_URL_ARGS);
+}
+
 async function main() {
   const temporaryRoot = await mkdtemp(join(tmpdir(), "proton-pass-inspector-smoke-"));
   try {
@@ -194,6 +216,7 @@ async function main() {
     await checkToolErrors(run, fixture);
     await checkSafeRead(run, fixture);
     await checkAttachmentRead(run, fixture);
+    await checkUrlRead(run, fixture);
     process.stdout.write(
       `Inspector v2 smoke passed: ${EXPECTED_TOOL_NAMES.length} tools, template catalog, ` +
         "safe read, denied write (zero CLI calls), and exit-5 JSON error envelopes.\n",

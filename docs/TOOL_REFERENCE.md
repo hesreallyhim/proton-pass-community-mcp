@@ -12,7 +12,7 @@ This document describes the implemented MCP surface. Input schemas are published
 
 ## CLI Compatibility Policy
 
-The compatibility baseline is CLI 2.8.2, covering 49 tools and seven static resources. Local fixtures verify the wrapper contracts against reviewed upstream source; they do not establish live vault compatibility.
+The compatibility baseline is CLI 2.8.2, covering 50 tools and seven static resources. Local fixtures verify the wrapper contracts against reviewed upstream source; they do not establish live vault compatibility.
 
 `agentReason` must contain non-whitespace text and at most 300 Unicode code points; its original text is preserved. It is passed in a copy of the child environment as `PROTON_PASS_AGENT_REASON`, never as a command argument, never generated automatically, and never assigned to global process state. It provides an audit explanation, not permission to access secrets or mutate data.
 
@@ -235,6 +235,10 @@ The inventory contains only registered tools. `?` marks an optional input; `conf
 | `view_item`          | `pass-cli item view` | `uri` or selector tuple, `field?`, `output?`                                             | Full item or selected field |
 | `generate_item_totp` | `pass-cli item totp` | `uri` or selector tuple, `field?`, `output?`                                             | TOTP value(s)               |
 
+### Login URLs
+
+`list_item_urls` accepts an item-only `uri`, or exactly one of `shareId`/`vaultName` and one of `itemId`/`itemTitle`, plus optional `agentReason`. It is read-only and returns only `{urls: string[]}` in mirrored JSON text and `structuredContent`. URL values are preserved exactly, with exact duplicates removed in first-seen order. Custom fields and autofill modes are omitted. Non-login items and malformed CLI responses fail without returning raw item data.
+
 ### Item Write and Lifecycle
 
 | Tool           | Source                  | Input Summary                                                                                                                                                        | Output Summary |
@@ -250,7 +254,7 @@ The inventory contains only registered tools. `?` marks an optional input; `conf
 
 `update_item.fields` contains `key=value` assignments, split at the first `=`. Common built-ins are `title` and `note`; login built-ins are `email`, `username`, `password`, and `urls`. For example, `["username=example-user", "urls=https://example.com"]` replaces the username and adds a login URL. URL values are comma-separated and additive; an empty `urls=` does not remove existing URLs. Use plural `urls`: unknown keys such as `url` create custom fields, and existing custom fields with matching names take precedence over login built-ins.
 
-The CLI can migrate legacy `item.content.content.Login.urls` into `item.content.content.Login.autofill_urls[].url`; an extracted `field: "urls"` read can omit URLs after migration. Full JSON `view_item` output includes both locations and other item contents.
+Use `list_item_urls` to verify login URL updates. It returns `{ "urls": ["https://example.com"] }`, removes exact duplicates, and omits unrelated item contents. Raw `view_item` field extraction retains CLI semantics; a custom field named `urls` remains distinct from the built-in URLs.
 
 ### Item Creation
 

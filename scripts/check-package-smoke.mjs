@@ -20,6 +20,8 @@ import {
   SMOKE_VIEW_URI_ARGS,
   SMOKE_ATTACHMENT_LIST_ARGS,
   SMOKE_ATTACHMENTS,
+  SMOKE_ITEM_URLS,
+  SMOKE_ITEM_URL_ARGS,
 } from "./mcp-smoke-fixture.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -245,6 +247,32 @@ async function checkAttachmentRead(client, fixture) {
   });
 }
 
+async function checkUrlRead(client, fixture) {
+  const result = await client.callTool(
+    {
+      name: "list_item_urls",
+      arguments: {
+        shareId: "smoke-share",
+        itemId: "smoke-item",
+        agentReason: EXPLICIT_AGENT_REASON,
+      },
+    },
+    undefined,
+    REQUEST_OPTIONS,
+  );
+  assert.notEqual(result.isError, true);
+  assert.deepEqual(result.structuredContent, { urls: SMOKE_ITEM_URLS });
+  assert.deepEqual(result.content, [
+    { type: "text", text: JSON.stringify(result.structuredContent, null, 2) },
+  ]);
+  assert.ok(!JSON.stringify(result).includes("must-not-escape"));
+  assert.deepEqual((await readMcpSmokeCliCalls(fixture.logPath)).at(-1), SMOKE_ITEM_URL_ARGS);
+  assert.deepEqual((await readMcpSmokeInvocationContexts(fixture.contextLogPath)).at(-1), {
+    args: SMOKE_ITEM_URL_ARGS,
+    agentReason: EXPLICIT_AGENT_REASON,
+  });
+}
+
 async function checkPackedServer(serverEntrypoint, fixture, manifest) {
   const client = new Client({ name: "packed-package-smoke", version: "1.0.0" });
   const transport = new StdioClientTransport({
@@ -270,6 +298,7 @@ async function checkPackedServer(serverEntrypoint, fixture, manifest) {
     await checkRead(client, fixture);
     await checkReasonedFieldReads(client, fixture);
     await checkAttachmentRead(client, fixture);
+    await checkUrlRead(client, fixture);
   } catch (error) {
     throw new Error(`${error.message}\nPacked server stderr:\n${stderr}`, { cause: error });
   } finally {

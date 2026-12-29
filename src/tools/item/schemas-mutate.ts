@@ -42,7 +42,7 @@ export const updateItemInputSchema = z
       )
       .min(1)
       .describe(
-        "key=value assignments. Common built-ins: title, note. Login built-ins: email, username, password, urls. Example: ['username=example-user', 'urls=https://example.com']. Use plural urls, not url. Comma-separated URLs are added without removing existing URLs; urls= does not clear them. An extracted urls read can omit migrated URLs; full JSON includes item.content.content.Login.autofill_urls[].url and other item contents. Existing custom fields with the same name take precedence over login built-ins; unknown names create custom fields.",
+        "key=value assignments. Common built-ins: title, note. Login built-ins: email, username, password, urls. Example: ['username=example-user', 'urls=https://example.com']. Use plural urls, not url. Comma-separated URLs are added without removing existing URLs; urls= does not clear them. Use list_item_urls to verify login URL updates without reading other item contents. Existing custom fields with the same name take precedence over login built-ins; unknown names create custom fields.",
       )
       .meta({ examples: [["username=example-user", "urls=https://example.com"]] }),
     fieldType: z

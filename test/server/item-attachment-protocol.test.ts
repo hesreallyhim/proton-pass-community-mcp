@@ -25,7 +25,7 @@ describe("attachment and typed-field MCP contracts", () => {
   it("publishes both attachment tools and optional field types", async () => {
     await withClient(makeRunner(), async (client) => {
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(49);
+      expect(tools).toHaveLength(50);
       const listing = tools.find((tool) => tool.name === "list_item_attachments");
       expect(listing?.inputSchema.properties).toHaveProperty("agentReason");
       const upload = tools.find((tool) => tool.name === "upload_item_attachment");

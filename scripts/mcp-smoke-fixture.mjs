@@ -30,6 +30,7 @@ export const EXPECTED_TOOL_NAMES = Object.freeze(
     "list_invites",
     "list_item_attachments",
     "list_item_members",
+    "list_item_urls",
     "list_items",
     "list_shares",
     "list_vault_members",
@@ -89,6 +90,18 @@ export const SMOKE_VIEW_SELECTOR_ARGS = Object.freeze([
   "smoke-item",
   "--field",
   "password",
+  "--output",
+  "json",
+]);
+
+export const SMOKE_ITEM_URLS = Object.freeze(["https://example.com", "https://second.example"]);
+export const SMOKE_ITEM_URL_ARGS = Object.freeze([
+  "item",
+  "view",
+  "--share-id",
+  "smoke-share",
+  "--item-id",
+  "smoke-item",
   "--output",
   "json",
 ]);
@@ -186,6 +199,25 @@ export async function runFakePassCli() {
     ],
     [JSON.stringify(SMOKE_VIEW_URI_ARGS), SMOKE_RAW_FIELD_VALUE],
     [JSON.stringify(SMOKE_VIEW_SELECTOR_ARGS), SMOKE_RAW_FIELD_VALUE],
+    [
+      JSON.stringify(SMOKE_ITEM_URL_ARGS),
+      JSON.stringify({
+        item: {
+          content: {
+            note: "must-not-escape",
+            extra_fields: [{ name: "urls", value: "must-not-escape" }],
+            content: {
+              Login: {
+                password: "must-not-escape",
+                totp_uri: "must-not-escape",
+                urls: [SMOKE_ITEM_URLS[0]],
+                autofill_urls: SMOKE_ITEM_URLS.map((url) => ({ url, mode: "must-not-escape" })),
+              },
+            },
+          },
+        },
+      }),
+    ],
     [
       JSON.stringify(SMOKE_ATTACHMENT_LIST_ARGS),
       JSON.stringify({
