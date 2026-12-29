@@ -9,7 +9,13 @@ export const viewItemInputSchema = z.object({
   vaultName: z.string().max(255).optional().describe("Vault name containing the item"),
   itemId: z.string().max(100).optional().describe("Item ID to view"),
   itemTitle: z.string().max(255).optional().describe("Item title to view"),
-  field: z.string().max(100).optional().describe("Specific field to extract from the item"),
+  field: z
+    .string()
+    .max(100)
+    .optional()
+    .describe(
+      "Specific field to extract. Login urls extraction may omit migrated URLs in item.content.content.Login.autofill_urls[].url. Full JSON includes them together with other item contents.",
+    ),
   output: z.enum(["json", "human"]).default("json").describe("Output format"),
 });
 
