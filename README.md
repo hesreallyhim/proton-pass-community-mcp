@@ -19,6 +19,8 @@ The integration provides:
 - typed tool inputs with `zod`
 - stdio transport for MCP clients
 
+The supported transport is stdio; Streamable HTTP and third-party proxy deployments are not currently tested or supported. All filesystem paths and command execution refer to the environment where the server runs, including its container filesystem when containerized.
+
 ### CLI compatibility baseline: 2.8.2
 
 The server targets CLI 2.8.2. Compatibility is checked against upstream source and local fixtures; live vault integration has not been validated.

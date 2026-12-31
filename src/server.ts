@@ -39,10 +39,16 @@ export function createServer(
   deps: { runPassCli?: PassCliRunner; versionPolicy?: PassCliVersionPolicy } = {},
 ) {
   const passCli = deps.runPassCli ?? runPassCli;
-  const server = new McpServer({
-    name: "proton-pass-community-mcp",
-    version: pkg.version,
-  });
+  const server = new McpServer(
+    {
+      name: "proton-pass-community-mcp",
+      version: pkg.version,
+    },
+    {
+      instructions:
+        "All filesystem paths and command execution refer to the environment where this MCP server runs.",
+    },
+  );
 
   registerResources(server);
   registerTools(server, passCli, deps.versionPolicy);
