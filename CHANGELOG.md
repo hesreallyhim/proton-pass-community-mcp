@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.1.0](https://github.com/hesreallyhim/proton-pass-community-mcp/compare/v2.1.0-beta.2...v2.1.0) (2026-12-29)
+
+
+### Bug Fixes
+
+* login item update tool clarification ([#293](https://github.com/hesreallyhim/proton-pass-community-mcp/issues/293)) ([d359617](https://github.com/hesreallyhim/proton-pass-community-mcp/commit/d359617fad67c39b2054877aa99f638334f43083))
+
+## [2.1.0-beta.2](https://github.com/hesreallyhim/proton-pass-community-mcp/compare/v2.1.0-beta.1...v2.1.0-beta.2) (2026-12-29)
+
+
+### Features
+
+* update tool contracts and improve output format and error handling ([#289](https://github.com/hesreallyhim/proton-pass-community-mcp/issues/289)) ([b40979d](https://github.com/hesreallyhim/proton-pass-community-mcp/commit/b40979d0745eba55cc7852e374a59537a5b32046))
+
 ## [2.1.0-beta.1](https://github.com/hesreallyhim/proton-pass-community-mcp/compare/v2.0.0...v2.1.0-beta.1) (2026-12-28)
 
 

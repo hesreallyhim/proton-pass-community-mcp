@@ -31,7 +31,20 @@ export const updateItemInputSchema = z
     vaultName: z.string().max(255).optional().describe("Vault name containing the item"),
     itemId: z.string().max(100).optional().describe("Item ID to update"),
     itemTitle: z.string().max(255).optional().describe("Item title to update"),
-    fields: z.array(z.string().max(1024)).min(1).describe("Fields to update (key=value pairs)"),
+    fields: z
+      .array(
+        z
+          .string()
+          .max(1024)
+          .describe(
+            "Assignment split at the first '='; subsequent '=' characters remain in the value",
+          ),
+      )
+      .min(1)
+      .describe(
+        "key=value assignments. Common built-ins: title, note. Login built-ins: email, username, password, urls. Example: ['username=example-user', 'urls=https://example.com']. Use plural urls, not url. Comma-separated URLs are added without removing existing URLs; urls= does not clear them. Existing custom fields with the same name take precedence over login built-ins; unknown names create custom fields.",
+      )
+      .meta({ examples: [["username=example-user", "urls=https://example.com"]] }),
     fieldType: z
       .enum(["text", "hidden", "totp"])
       .optional()

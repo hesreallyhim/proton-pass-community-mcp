@@ -21,7 +21,7 @@ The compatibility baseline is CLI 2.8.2, covering 49 tools and seven static reso
 | Required for every session type, validated before invoking the CLI | `update_item`, `trash_item`, `untrash_item`, `update_vault`                                                                                                                                                                                                                                                |
 | Optional input; agent sessions require it upstream                 | `view_item`, `generate_item_totp`, `create_login_item`, `create_login_item_from_template`, `create_note_item`, `create_credit_card_item`, `create_wifi_item`, `create_custom_item`, `create_identity_item`, `move_item`, `delete_item`, `list_item_attachments`, `upload_item_attachment`, `inject`, `run` |
 
-The server requires these four inputs for every session type and validates them before invoking the CLI. Upstream also validates reasons before these mutations. An inherited environment reason does not replace a required tool input. Optional omissions preserve the inherited CLI environment. Audit delivery and mutation are not atomic; callers must inspect state before retrying a failed mutation.
+These four tools require `agentReason` for every session type and validate it before invoking the CLI. Upstream also validates reasons before these mutations. An inherited environment reason does not replace a required tool input. Optional omissions preserve the inherited CLI environment. Audit delivery and mutation are not atomic; callers must inspect state before retrying a failed mutation.
 
 `download_item_attachment` requires both `ALLOW_WRITE=1` and `confirm: true`, because it can overwrite local files. The same gates apply to all mutations, `inject`, and `run`. `delete_item` permanently deletes without requiring prior trash. Login, PAT/agent provisioning, and agent-token login remain out of band. Capability denials do not become re-login instructions merely because their error text says `Forbidden`.
 
@@ -235,6 +235,8 @@ The inventory contains only registered tools. `?` marks an optional input; `conf
 | `view_item`          | `pass-cli item view` | `uri` or selector tuple, `field?`, `output?`                                             | Full item or selected field |
 | `generate_item_totp` | `pass-cli item totp` | `uri` or selector tuple, `field?`, `output?`                                             | TOTP value(s)               |
 
+`view_item` preserves all fields in the CLI item JSON, including both login URL arrays and autofill matching modes. The built-in `urls` field returns comma-separated text from the `urls` array only. Custom fields with matching names take precedence over login built-ins.
+
 ### Item Write and Lifecycle
 
 | Tool           | Source                  | Input Summary                                                                                                                                                        | Output Summary |
@@ -247,6 +249,10 @@ The inventory contains only registered tools. `?` marks an optional input; `conf
 | `untrash_item` | `pass-cli item untrash` | required: `confirm`, `agentReason`; selector: `shareId? \| vaultName?`; xor: `itemId \| itemTitle`                                                                   | Restore status |
 
 `update_item`, `trash_item`, and `untrash_item` use the CLI default vault when their scope selector is omitted. `update_item.fieldType` selects the type of newly created custom fields and defaults to `text`; existing fields retain their types.
+
+`update_item.fields` contains `key=value` assignments, split at the first `=`. Common built-ins are `title` and `note`; login built-ins are `email`, `username`, `password`, and `urls`. For example, `["username=example-user", "urls=https://example.com"]` replaces the username and adds a login URL. URL values are comma-separated and additive; an empty `urls=` does not remove existing URLs. Use plural `urls`: unknown keys such as `url` create custom fields, and existing custom fields with matching names take precedence over login built-ins.
+
+`update_item` returns the CLI's per-field messages and success summary, including the counts of updated fields and newly created custom fields.
 
 ### Item Creation
 

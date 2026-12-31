@@ -1,6 +1,6 @@
 {
   "name": "proton-pass-community-mcp",
-  "version": "2.1.0-beta.1",
+  "version": "2.1.0",
   "description": "Unofficial MCP server that integrates with the Proton Pass CLI",
   "license": "GPL-3.0-or-later",
   "author": "Really Him",
@@ -76,7 +76,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@modelcontextprotocol/inspector": "2.20.0",
+    "@modelcontextprotocol/inspector": "2.21.0",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "cloc": "^2.11.0",
@@ -85,14 +85,14 @@
     "globals": "^17.15.1",
     "husky": "^9.1.7",
     "prettier": "^3.10.3",
-    "tsx": "^4.23.16",
+    "tsx": "^4.23.18",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.77.0",
+    "typescript-eslint": "^8.79.0",
     "vitest": "^5.1.2"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
     "fsevents@2.3.3": true,
-    "@modelcontextprotocol/inspector@2.20.0": true
+    "@modelcontextprotocol/inspector@2.21.0": true
   }
 }

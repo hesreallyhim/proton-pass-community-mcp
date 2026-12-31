@@ -9,7 +9,13 @@ export const viewItemInputSchema = z.object({
   vaultName: z.string().max(255).optional().describe("Vault name containing the item"),
   itemId: z.string().max(100).optional().describe("Item ID to view"),
   itemTitle: z.string().max(255).optional().describe("Item title to view"),
-  field: z.string().max(100).optional().describe("Specific field to extract from the item"),
+  field: z
+    .string()
+    .max(100)
+    .optional()
+    .describe(
+      "CLI field to extract as text. The built-in login urls field excludes autofill_urls and matching modes. Custom fields take precedence; full item JSON includes both URL arrays.",
+    ),
   output: z.enum(["json", "human"]).default("json").describe("Output format"),
 });
 
